@@ -100,6 +100,9 @@ function PromotionsPage() {
                 <SelectTrigger><SelectValue placeholder={sourceClass && nextLevel == null ? "Highest grade" : "Select destination"} /></SelectTrigger>
                 <SelectContent>{targetClasses.map((item) => <SelectItem key={item.id} value={item.id}>{classLabel(item)}</SelectItem>)}</SelectContent>
               </Select>
+              {sourceClass && nextLevel == null && (
+                <p className="text-xs text-muted-foreground mt-1">No class has a higher grade level than {classLabel(sourceClass)} (level {sourceClass.levelOrder}). Set each class's grade level on the Classes page.</p>
+              )}
             </div>
             <div><Label>Academic year</Label>
               <Select value={academicYearId || "__current"} onValueChange={(value) => setAcademicYearId(value === "__current" ? "" : value)}>

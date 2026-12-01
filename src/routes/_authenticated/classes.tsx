@@ -72,7 +72,7 @@ function Classes() {
       <div className="p-6">
         <div className="rounded-lg border bg-card">
           <Table>
-            <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Stream</TableHead><TableHead>Order</TableHead><TableHead>Class teacher</TableHead><TableHead>Capacity</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
+            <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Stream</TableHead><TableHead>Grade level</TableHead><TableHead>Class teacher</TableHead><TableHead>Capacity</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
             <TableBody>
               {data.length === 0 ? <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground py-8">No classes yet.</TableCell></TableRow>
                 : data.map((c) => (
@@ -281,7 +281,7 @@ function ClassForm({ teachers, onSubmit, initial }: any) {
   const [f, setF] = useState({
     name: initial?.name ?? "",
     stream: initial?.stream ?? "",
-    levelOrder: initial?.levelOrder ?? 0,
+    levelOrder: initial?.levelOrder ?? 1,
     capacity: initial?.capacity ?? 30,
     classTeacherId: initial?.classTeacher?.id ?? "",
   });
@@ -294,7 +294,8 @@ function ClassForm({ teachers, onSubmit, initial }: any) {
           <div><Label>Stream</Label><Input placeholder="A (optional)" value={f.stream} onChange={(e) => setF({ ...f, stream: e.target.value })} /></div>
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <div><Label>Order</Label><Input type="number" value={f.levelOrder} onChange={(e) => setF({ ...f, levelOrder: Number(e.target.value) })} /></div>
+          <div><Label>Grade level</Label><Input type="number" min={1} value={f.levelOrder} onChange={(e) => setF({ ...f, levelOrder: Number(e.target.value) })} />
+            <p className="text-xs text-muted-foreground mt-1">1 for Grade 1, 2 for Grade 2… Streams of the same grade share a number. Promotions move pupils to the next number.</p></div>
           <div><Label>Capacity</Label><Input type="number" value={f.capacity} onChange={(e) => setF({ ...f, capacity: Number(e.target.value) })} /></div>
         </div>
         <div><Label>Class teacher</Label>
