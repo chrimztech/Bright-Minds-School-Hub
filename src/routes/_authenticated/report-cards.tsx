@@ -137,14 +137,6 @@ type SubjectPivotRow = {
   comment?: string;
 };
 
-function pickComment(byType: Partial<Record<AssessmentKey, Mark>>): string | undefined {
-  for (const type of ["END_OF_TERM", "MID_TERM", "TEST_2", "TEST_1"] as AssessmentKey[]) {
-    const c = byType[type]?.comment;
-    if (c) return c;
-  }
-  return undefined;
-}
-
 // One pupil's marks (already scoped to one term) → one pivot row per subject.
 function pivotRowsFor(marksForPupil: Mark[]): SubjectPivotRow[] {
   const bySubject = new Map<
@@ -181,7 +173,9 @@ function pivotRowsFor(marksForPupil: Mark[]): SubjectPivotRow[] {
       midTerm,
       endOfTerm,
       average,
-      comment: pickComment(byType),
+      // Follows the subject's average, not any single assessment's typed comment, so the
+      // comment always agrees with the grade printed next to it.
+      comment: average != null ? gradeFor(average).label : undefined,
     };
   });
   rows.sort((a, b) => a.subjectName.localeCompare(b.subjectName));
@@ -435,6 +429,17 @@ function ReportCardTab({
     queryFn: () =>
       api.attendance.range(batchClassId, selectedTerm!.startDate, selectedTerm!.endDate),
   });
+  // Saved class/head teacher remarks for every pupil in the batch, fetched only once the batch
+  // print is opened — same cache key as the single-pupil remark query.
+  const batchRemarkQueries = useQueries({
+    queries: batchRanked.map(({ pupil: p }) => ({
+      queryKey: ["report-card-remark", p.id, termId],
+      enabled: batchOpen && !!termId,
+      queryFn: () => api.reportCardRemarks.get(p.id, termId),
+    })),
+  });
+  const batchRemarksLoading = batchRemarkQueries.some((q) => q.isLoading);
+
   const batchAttendanceByPupil = useMemo(() => {
     const m = new Map<string, typeof batchAttendance>();
     for (const a of batchAttendance) {
@@ -775,7 +780,7 @@ function ReportCardTab({
       )}
 
       {/* Batch print overlay */}
-      {batchOpen && selectedTerm && (
+      {batchOpen && selectedTerm && !batchRemarksLoading && (
         <PrintOverlay onClose={() => setBatchOpen(false)}>
           {batchRanked.map(({ pupil: p, rows, average, position }, i) => (
             <div
@@ -791,8 +796,8 @@ function ReportCardTab({
                 attendance={batchAttendanceByPupil.get(p.id) ?? []}
                 position={position}
                 classSize={batchRanked.length}
-                classTeacherRemark=""
-                headTeacherRemark=""
+                classTeacherRemark={batchRemarkQueries[i]?.data?.classTeacherRemark ?? ""}
+                headTeacherRemark={batchRemarkQueries[i]?.data?.headTeacherRemark ?? ""}
               />
             </div>
           ))}
