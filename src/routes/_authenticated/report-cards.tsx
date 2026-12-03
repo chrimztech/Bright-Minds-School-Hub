@@ -1030,12 +1030,20 @@ function ReportCardPrint({
             {signatureUrl && (
               <img src={signatureUrl} alt="" className="h-10 object-contain object-left" />
             )}
+            {/* An uploaded e-signature replaces the hand-signing blanks; without one the
+                card keeps them so it can still be signed on paper. */}
             <div className="mt-1.5 border-t border-black pt-1.5">
               <p className="text-[11px]">{title}</p>
-              <p className="text-[10px] text-gray-400 mt-1">
-                Name: {name || "_________________________"} Sign: _____________
-              </p>
-              <p className="text-[10px] text-gray-400 mt-1">Date: _________________________</p>
+              {signatureUrl ? (
+                <p className="text-[10px] text-gray-400 mt-1">Name: {name || "—"}</p>
+              ) : (
+                <>
+                  <p className="text-[10px] text-gray-400 mt-1">
+                    Name: {name || "_________________________"} Sign: _____________
+                  </p>
+                  <p className="text-[10px] text-gray-400 mt-1">Date: _________________________</p>
+                </>
+              )}
             </div>
           </div>
         ))}
