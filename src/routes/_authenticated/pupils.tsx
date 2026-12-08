@@ -39,6 +39,12 @@ function Pupils() {
   const { data: classes = [] } = useQuery({ queryKey: ["classes"], queryFn: () => api.classes.list() });
   const { data: guardians = [] } = useQuery({ queryKey: ["guardians-pick"], queryFn: () => api.guardians.list() });
   const { data: transportRoutes = [] } = useQuery({ queryKey: ["transport-routes"], queryFn: () => api.transport.routes.list() });
+  const { data: years = [] } = useQuery({ queryKey: ["years-pupils"], queryFn: () => api.academicYears.list() });
+  // "" = the live roster (current classes, fully editable). Any other value is a past
+  // year's roster reconstructed from PupilEnrollment history — read-only, since editing a
+  // closed year's enrollment doesn't mean anything.
+  const [yearFilter, setYearFilter] = useState("");
+  const viewingHistory = yearFilter !== "";
 
   // Teachers only see pupils in the class(es) they're the class teacher for, not the
   // whole school — matches the same "my classes" scoping used on Attendance/Marks.
@@ -56,9 +62,9 @@ function Pupils() {
   // used the unpaginated per-class endpoint below. Switched to the same unpaginated /pupils/all
   // + client-side search every other admin list (guardians, staff, classes) already uses.
   const { data: allPupils = [], isLoading: allPupilsLoading } = useQuery({
-    queryKey: ["pupils-all"],
+    queryKey: ["pupils-all", yearFilter],
     enabled: !isTeacher,
-    queryFn: () => api.pupils.all(),
+    queryFn: () => api.pupils.all(yearFilter || undefined),
   });
   const isLoading = isTeacher ? (myClasses.length > 0 && myPupilsLoading) : allPupilsLoading;
   const [classFilter, setClassFilter] = useState("ALL");
@@ -71,7 +77,7 @@ function Pupils() {
     (classFilter === "ALL" || p.schoolClass?.id === classFilter) &&
     (genderFilter === "ALL" || p.gender === genderFilter));
   const { pageItems: pagedPupils, page, setPage, totalPages, pageSize, total } =
-    usePagination(pupils, 25, `${q}-${classFilter}-${genderFilter}`);
+    usePagination(pupils, 25, `${q}-${classFilter}-${genderFilter}-${yearFilter}`);
 
   function exportCsv() {
     downloadCsv(
@@ -151,9 +157,13 @@ function Pupils() {
 
   return (
     <>
-      <PageHeader title="Pupils" description={isTeacher ? "Pupils in your class" : "Manage enrolled pupils"}
+      <PageHeader title="Pupils" description={
+          viewingHistory
+            ? `Viewing the ${years.find((y) => y.id === yearFilter)?.name ?? "selected"} roster — read-only`
+            : isTeacher ? "Pupils in your class" : "Manage enrolled pupils"
+        }
         actions={
-          isTeacher ? undefined : (
+          isTeacher || viewingHistory ? undefined : (
             <>
               <Button variant="outline" onClick={() => setImportOpen(true)}><Upload className="h-4 w-4 mr-1" /> Bulk import</Button>
               <Dialog open={open} onOpenChange={setOpen}>
@@ -170,6 +180,15 @@ function Pupils() {
             <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
             <Input className="pl-9" placeholder="Search name or admission no…" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
+          {!isTeacher && (
+            <Select value={yearFilter} onValueChange={setYearFilter}>
+              <SelectTrigger className="w-[160px]"><SelectValue placeholder="Current roster" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="">Current roster</SelectItem>
+                {years.map((y) => <SelectItem key={y.id} value={y.id}>{y.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          )}
           <Select value={classFilter} onValueChange={setClassFilter}>
             <SelectTrigger className="w-[160px]"><SelectValue placeholder="All classes" /></SelectTrigger>
             <SelectContent>
@@ -290,8 +309,12 @@ function Pupils() {
                         </Badge>
                       </TableCell>
                       <TableCell className="no-print text-right py-2.5">
-                        <Button variant="ghost" size="sm" onClick={() => setEditing(p)}><Pencil className="h-4 w-4" /></Button>
-                        <Button variant="ghost" size="sm" onClick={() => { if (confirm(`Delete pupil "${p.fullName}"?`)) remove.mutate(p.id); }}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                        {!viewingHistory && (
+                          <>
+                            <Button variant="ghost" size="sm" onClick={() => setEditing(p)}><Pencil className="h-4 w-4" /></Button>
+                            <Button variant="ghost" size="sm" onClick={() => { if (confirm(`Delete pupil "${p.fullName}"?`)) remove.mutate(p.id); }}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                          </>
+                        )}
                       </TableCell>
                     </TableRow>
                   );

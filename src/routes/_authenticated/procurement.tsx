@@ -133,11 +133,17 @@ function POs() {
   const { permissions } = useAuth();
   const canManage = hasPermission(permissions, "procurement:manage");
   const [open, setOpen] = useState(false);
+  const [yearId, setYearId] = useState("");
   // Only feed the New-PO dialog, which never renders without procurement:manage.
   const { data: sups = [] } = useQuery({ queryKey: ["sups-min"], enabled: canManage, queryFn: () => api.procurement.suppliers.list() });
   const { data: invItems = [] } = useQuery({ queryKey: ["inventory-min"], enabled: canManage, queryFn: () => api.inventory.items.list() });
   const { data = [] } = useQuery({ queryKey: ["pos"], queryFn: () => api.procurement.orders.list() });
-  const { pageItems: pagedPos, page, setPage, totalPages, pageSize, total } = usePagination(data, 25);
+  const { data: years = [] } = useQuery({ queryKey: ["years-procurement"], queryFn: () => api.academicYears.list() });
+  const selectedYear = years.find((y: any) => y.id === yearId);
+  const filteredPos = selectedYear
+    ? data.filter((p: any) => p.orderDate >= selectedYear.startDate && p.orderDate <= selectedYear.endDate)
+    : data;
+  const { pageItems: pagedPos, page, setPage, totalPages, pageSize, total } = usePagination(filteredPos, 25, yearId);
   const create = useMutation({
     mutationFn: (f: any) => api.procurement.orders.create(f),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["pos"] }); toast.success("PO created"); setOpen(false); },
@@ -222,10 +228,20 @@ function POs() {
         </DialogContent>
       </Dialog>
       )}
+      <div className="flex items-center justify-end gap-2">
+        <Label className="text-sm">Year</Label>
+        <Select value={yearId} onValueChange={setYearId}>
+          <SelectTrigger className="w-36"><SelectValue placeholder="All years" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="">All years</SelectItem>
+            {years.map((y: any) => <SelectItem key={y.id} value={y.id}>{y.name}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </div>
       <div className="rounded-lg border bg-card"><Table>
         <TableHeader><TableRow><TableHead>PO no</TableHead><TableHead>Supplier</TableHead><TableHead>Date</TableHead><TableHead className="text-right">Total</TableHead><TableHead>Status</TableHead><TableHead></TableHead></TableRow></TableHeader>
         <TableBody>
-          {data.length === 0 ? <TableRow><TableCell colSpan={6}><EmptyState /></TableCell></TableRow> : pagedPos.map((p) => (
+          {filteredPos.length === 0 ? <TableRow><TableCell colSpan={6}><EmptyState /></TableCell></TableRow> : pagedPos.map((p) => (
             <TableRow key={p.id}>
               <TableCell className="font-mono text-xs">{p.poNo}</TableCell>
               <TableCell>{p.supplier?.name ?? "—"}</TableCell>

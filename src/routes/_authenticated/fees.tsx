@@ -41,6 +41,7 @@ import { ExportActions } from "@/components/ExportActions";
 import { useAuth, hasAny, hasPermission, ADMIN_ROLES } from "@/lib/auth";
 import { usePagination } from "@/hooks/use-pagination";
 import { PaginationBar } from "@/components/PaginationBar";
+import { BalanceBroughtForward } from "@/components/BalanceBroughtForward";
 
 export const Route = createFileRoute("/_authenticated/fees")({
   head: () => ({ meta: [{ title: "Fees & payments" }] }),
@@ -101,9 +102,14 @@ function InvoicesTab() {
   const [gradeFilter, setGradeFilter] = useState("");
   const [classFilter, setClassFilter] = useState("");
   const [pupilFilter, setPupilFilter] = useState("");
+  const [yearFilter, setYearFilter] = useState("");
   const { data: terms = [] } = useQuery({
     queryKey: ["terms-all"],
     queryFn: () => api.academicYears.terms.all(),
+  });
+  const { data: years = [] } = useQuery({
+    queryKey: ["years-fees"],
+    queryFn: () => api.academicYears.list(),
   });
   const { data: classes = [] } = useQuery({
     queryKey: ["classes-fee-filter"],
@@ -112,13 +118,14 @@ function InvoicesTab() {
   const grades = Array.from(new Map(classes.map((c) => [c.name, c])).values());
   const classesInGrade = gradeFilter ? classes.filter((c) => c.name === gradeFilter) : classes;
   const { data = [] } = useQuery({
-    queryKey: ["invoices", termFilter, gradeFilter, classFilter, pupilFilter],
+    queryKey: ["invoices", termFilter, gradeFilter, classFilter, pupilFilter, yearFilter],
     queryFn: () =>
       api.fees.invoices.list({
         termId: termFilter || undefined,
         grade: gradeFilter || undefined,
         classId: classFilter || undefined,
         pupilId: pupilFilter || undefined,
+        academicYearId: yearFilter || undefined,
       }),
   });
   const { data: pupils = [] } = useQuery({
@@ -141,7 +148,11 @@ function InvoicesTab() {
     totalPages,
     pageSize,
     total,
-  } = usePagination(data, 25, `${termFilter}-${gradeFilter}-${classFilter}-${pupilFilter}`);
+  } = usePagination(
+    data,
+    25,
+    `${termFilter}-${gradeFilter}-${classFilter}-${pupilFilter}-${yearFilter}`,
+  );
   const create = useMutation({
     mutationFn: (f: any) =>
       api.fees.invoices.create({
@@ -201,8 +212,25 @@ function InvoicesTab() {
 
   return (
     <div className="space-y-3 pt-4">
+      {yearFilter && <BalanceBroughtForward academicYearId={yearFilter} />}
       {/* Filters */}
       <div className="no-print flex flex-wrap items-end gap-3">
+        <div>
+          <Label className="text-sm">Year</Label>
+          <Select value={yearFilter} onValueChange={setYearFilter}>
+            <SelectTrigger className="w-36">
+              <SelectValue placeholder="All years" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="">All years</SelectItem>
+              {years.map((y) => (
+                <SelectItem key={y.id} value={y.id}>
+                  {y.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
         <div>
           <Label className="text-sm">Term</Label>
           <Select value={termFilter} onValueChange={setTermFilter}>
@@ -275,7 +303,7 @@ function InvoicesTab() {
             </SelectContent>
           </Select>
         </div>
-        {(termFilter || gradeFilter || classFilter || pupilFilter) && (
+        {(termFilter || gradeFilter || classFilter || pupilFilter || yearFilter) && (
           <Button
             variant="ghost"
             size="sm"
@@ -284,6 +312,7 @@ function InvoicesTab() {
               setGradeFilter("");
               setClassFilter("");
               setPupilFilter("");
+              setYearFilter("");
             }}
           >
             Clear filters
@@ -593,6 +622,7 @@ function PaymentsTab() {
   const [pupilFilter, setPupilFilter] = useState("");
   const [gradeFilter, setGradeFilter] = useState("");
   const [classFilter, setClassFilter] = useState("");
+  const [yearFilter, setYearFilter] = useState("");
   const { data: allPupils = [] } = useQuery({
     queryKey: ["pupils-pay-filter"],
     queryFn: () => api.pupils.all(),
@@ -601,15 +631,20 @@ function PaymentsTab() {
     queryKey: ["classes-fee-filter"],
     queryFn: () => api.classes.list(),
   });
+  const { data: years = [] } = useQuery({
+    queryKey: ["years-fees"],
+    queryFn: () => api.academicYears.list(),
+  });
   const grades = Array.from(new Map(classes.map((c) => [c.name, c])).values());
   const classesInGrade = gradeFilter ? classes.filter((c) => c.name === gradeFilter) : classes;
   const { data = [] } = useQuery({
-    queryKey: ["payments", pupilFilter, gradeFilter, classFilter],
+    queryKey: ["payments", pupilFilter, gradeFilter, classFilter, yearFilter],
     queryFn: () =>
       api.fees.payments.list({
         pupilId: pupilFilter || undefined,
         grade: gradeFilter || undefined,
         classId: classFilter || undefined,
+        academicYearId: yearFilter || undefined,
       }),
   });
   // Canteen purchases are their own point-of-sale entity, not a Payment against an invoice
@@ -620,12 +655,17 @@ function PaymentsTab() {
     queryKey: ["canteen-sales-payments"],
     queryFn: () => api.canteen.sales.list(),
   });
-  const filteredCanteenSales = canteenSales.filter((s) => {
-    if (pupilFilter) return s.pupil?.id === pupilFilter;
-    if (classFilter) return s.pupil?.schoolClass?.id === classFilter;
-    if (gradeFilter) return s.pupil?.schoolClass?.name === gradeFilter;
-    return true;
-  });
+  // Canteen sales have no term/year tag of their own — when a Year filter narrows this view
+  // they're left out rather than shown against the wrong (or every) year, same as Accounts
+  // Income does for the same reason.
+  const filteredCanteenSales = yearFilter
+    ? []
+    : canteenSales.filter((s) => {
+        if (pupilFilter) return s.pupil?.id === pupilFilter;
+        if (classFilter) return s.pupil?.schoolClass?.id === classFilter;
+        if (gradeFilter) return s.pupil?.schoolClass?.name === gradeFilter;
+        return true;
+      });
   type PaymentRow =
     | { source: "fee"; date: string; payment: Payment }
     | { source: "canteen"; date: string; sale: (typeof canteenSales)[number] };
@@ -659,7 +699,11 @@ function PaymentsTab() {
     totalPages,
     pageSize,
     total,
-  } = usePagination(combinedRows, 25, `${pupilFilter}-${gradeFilter}-${classFilter}`);
+  } = usePagination(
+    combinedRows,
+    25,
+    `${pupilFilter}-${gradeFilter}-${classFilter}-${yearFilter}`,
+  );
   const create = useMutation({
     mutationFn: (f: any) =>
       api.fees.payments.create({
@@ -726,8 +770,25 @@ function PaymentsTab() {
 
   return (
     <div className="space-y-3 pt-4">
+      {yearFilter && <BalanceBroughtForward academicYearId={yearFilter} />}
       {/* Filters */}
       <div className="no-print flex flex-wrap items-end gap-3">
+        <div>
+          <Label className="text-sm">Year</Label>
+          <Select value={yearFilter} onValueChange={setYearFilter}>
+            <SelectTrigger className="w-36">
+              <SelectValue placeholder="All years" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="">All years</SelectItem>
+              {years.map((y) => (
+                <SelectItem key={y.id} value={y.id}>
+                  {y.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
         <div>
           <Label className="text-sm">Grade</Label>
           <Select
@@ -783,7 +844,7 @@ function PaymentsTab() {
             </SelectContent>
           </Select>
         </div>
-        {(pupilFilter || gradeFilter || classFilter) && (
+        {(pupilFilter || gradeFilter || classFilter || yearFilter) && (
           <Button
             variant="ghost"
             size="sm"
@@ -791,6 +852,7 @@ function PaymentsTab() {
               setPupilFilter("");
               setGradeFilter("");
               setClassFilter("");
+              setYearFilter("");
             }}
           >
             Clear filters
@@ -1230,6 +1292,7 @@ function FeeItemsTab() {
   });
   const [billOpen, setBillOpen] = useState(false);
   const [filterCat, setFilterCat] = useState("ALL");
+  const [yearFilter, setYearFilter] = useState("");
   const { data = [] } = useQuery({ queryKey: ["fee_items"], queryFn: () => api.fees.items.list() });
   const { data: classes = [] } = useQuery({
     queryKey: ["classes-pick"],
@@ -1238,6 +1301,10 @@ function FeeItemsTab() {
   const { data: terms = [] } = useQuery({
     queryKey: ["terms-pick"],
     queryFn: () => api.academicYears.terms.all(),
+  });
+  const { data: years = [] } = useQuery({
+    queryKey: ["years-fees"],
+    queryFn: () => api.academicYears.list(),
   });
   const create = useMutation({
     mutationFn: () =>
@@ -1282,7 +1349,11 @@ function FeeItemsTab() {
     onError: (e: any) => toast.error(e.message),
   });
 
-  const visible = filterCat === "ALL" ? data : data.filter((i) => i.category === filterCat);
+  const visible = data
+    .filter((i) => filterCat === "ALL" || i.category === filterCat)
+    // A fee item with no term is reusable across every year, so it always stays visible —
+    // only items pinned to a specific (other) year's term are hidden by this filter.
+    .filter((i) => !yearFilter || !i.term || i.term.academicYear?.id === yearFilter);
 
   return (
     <div className="space-y-4 pt-4">
@@ -1385,7 +1456,7 @@ function FeeItemsTab() {
         )}
       </div>
 
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-2">
         <div className="flex gap-2 flex-wrap">
           {[{ value: "ALL", label: "All" }, ...FEE_CATEGORIES].map((c) => (
             <button
@@ -1397,9 +1468,26 @@ function FeeItemsTab() {
             </button>
           ))}
         </div>
-        <Button variant="default" onClick={() => setBillOpen(true)}>
-          <Receipt className="h-4 w-4 mr-1" /> Bill a class
-        </Button>
+        <div className="flex items-center gap-2">
+          <div>
+            <Select value={yearFilter} onValueChange={setYearFilter}>
+              <SelectTrigger className="w-36">
+                <SelectValue placeholder="All years" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="">All years</SelectItem>
+                {years.map((y) => (
+                  <SelectItem key={y.id} value={y.id}>
+                    {y.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <Button variant="default" onClick={() => setBillOpen(true)}>
+            <Receipt className="h-4 w-4 mr-1" /> Bill a class
+          </Button>
+        </div>
       </div>
 
       <div className="rounded-lg border bg-card">

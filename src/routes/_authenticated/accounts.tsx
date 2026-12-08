@@ -41,6 +41,7 @@ import { ExportActions } from "@/components/ExportActions";
 import { useAuth, hasAny, ADMIN_ROLES } from "@/lib/auth";
 import { usePagination } from "@/hooks/use-pagination";
 import { PaginationBar } from "@/components/PaginationBar";
+import { BalanceBroughtForward } from "@/components/BalanceBroughtForward";
 
 const CATEGORIES = [
   "Salaries",
@@ -167,16 +168,26 @@ function Expenses() {
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [search, setSearch] = useState("");
+  const [yearId, setYearId] = useState("");
   const { data = [] } = useQuery({
     queryKey: ["expenses"],
     queryFn: () => api.accounts.expenses.list(),
   });
+  const { data: years = [] } = useQuery({
+    queryKey: ["years-accounts"],
+    queryFn: () => api.academicYears.list(),
+  });
+  const selectedYear = years.find((y) => y.id === yearId);
 
   const filtered = data
     .filter((e) => filter === "ALL" || e.category === filter)
     .filter((e) => !method || e.paymentMethod === method)
     .filter((e) => !fromDate || e.spentOn >= fromDate)
     .filter((e) => !toDate || e.spentOn <= toDate)
+    .filter(
+      (e) =>
+        !selectedYear || (e.spentOn >= selectedYear.startDate && e.spentOn <= selectedYear.endDate),
+    )
     .filter((e) => {
       const s = search.toLowerCase().trim();
       if (!s) return true;
@@ -197,7 +208,7 @@ function Expenses() {
     }))
     .filter((f) => f.total > 0);
 
-  const filtersActive = method || fromDate || toDate || search;
+  const filtersActive = method || fromDate || toDate || search || yearId;
   const {
     pageItems: pagedExpenses,
     page,
@@ -205,7 +216,7 @@ function Expenses() {
     totalPages,
     pageSize,
     total: filteredCount,
-  } = usePagination(filtered, 25, `${filter}-${method}-${fromDate}-${toDate}-${search}`);
+  } = usePagination(filtered, 25, `${filter}-${method}-${fromDate}-${toDate}-${search}-${yearId}`);
 
   const create = useMutation({
     mutationFn: (f: any) => api.accounts.expenses.create(f),
@@ -308,6 +319,22 @@ function Expenses() {
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
+        <div>
+          <Label className="text-sm">Year</Label>
+          <Select value={yearId} onValueChange={setYearId}>
+            <SelectTrigger className="w-36">
+              <SelectValue placeholder="All years" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="">All years</SelectItem>
+              {years.map((y) => (
+                <SelectItem key={y.id} value={y.id}>
+                  {y.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
         {filtersActive && (
           <Button
             variant="ghost"
@@ -317,6 +344,7 @@ function Expenses() {
               setFromDate("");
               setToDate("");
               setSearch("");
+              setYearId("");
             }}
           >
             Clear filters
@@ -679,6 +707,8 @@ function Income() {
       <div className="no-print flex justify-end">
         <ExportActions onDownload={exportCsv} />
       </div>
+
+      {academicYearId && <BalanceBroughtForward academicYearId={academicYearId} />}
 
       <div className="no-print flex flex-wrap items-end gap-3">
         <div>

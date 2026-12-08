@@ -304,10 +304,22 @@ function Sales() {
   const { permissions } = useAuth();
   const canManage = hasPermission(permissions, "uniform:manage");
   const [open, setOpen] = useState(false);
+  const [yearId, setYearId] = useState("");
   const { data = [] } = useQuery({
     queryKey: ["uniform-sales"],
     queryFn: () => api.uniform.sales.list(),
   });
+  const { data: years = [] } = useQuery({
+    queryKey: ["years-uniform"],
+    queryFn: () => api.academicYears.list(),
+  });
+  const selectedYear = years.find((y) => y.id === yearId);
+  const filtered = selectedYear
+    ? data.filter((inv) => {
+        const d = inv.createdAt?.slice(0, 10);
+        return d && d >= selectedYear.startDate && d <= selectedYear.endDate;
+      })
+    : data;
   const {
     pageItems: pagedSales,
     page,
@@ -315,7 +327,7 @@ function Sales() {
     totalPages,
     pageSize,
     total,
-  } = usePagination(data, 25);
+  } = usePagination(filtered, 25, yearId);
   // Only feeds the Sell dialog, which never renders without uniform:manage.
   const { data: items = [] } = useQuery({
     queryKey: ["uniform-items-avail"],
@@ -443,9 +455,26 @@ function Sales() {
         </Dialog>
       )}
 
+      <div className="flex items-center justify-end gap-2">
+        <Label className="text-sm">Year</Label>
+        <Select value={yearId} onValueChange={setYearId}>
+          <SelectTrigger className="w-36">
+            <SelectValue placeholder="All years" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="">All years</SelectItem>
+            {years.map((y) => (
+              <SelectItem key={y.id} value={y.id}>
+                {y.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
       <Card>
         <CardContent className="p-0">
-          {data.length === 0 ? (
+          {filtered.length === 0 ? (
             <EmptyState message="No uniform sales recorded yet." />
           ) : (
             <>

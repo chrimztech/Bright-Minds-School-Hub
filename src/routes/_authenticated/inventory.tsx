@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Plus, AlertTriangle, ArrowUpDown, Trash2, Pencil } from "lucide-react";
@@ -66,28 +67,40 @@ function InventoryPage() {
             </Dialog>
           ) : undefined
         } />
-      <div className="p-6"><div className="rounded-lg border bg-card"><Table>
-        <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Category</TableHead><TableHead className="text-right">Qty</TableHead><TableHead className="text-right">Reorder</TableHead><TableHead className="text-right">Unit cost</TableHead><TableHead></TableHead></TableRow></TableHeader>
-        <TableBody>
-          {data.length === 0 ? <TableRow><TableCell colSpan={6}><EmptyState /></TableCell></TableRow> : pagedInv.map((i) => (
-            <TableRow key={i.id}>
-              <TableCell className="font-medium">{i.name}</TableCell>
-              <TableCell>{i.category ?? "—"}</TableCell>
-              <TableCell className="text-right">
-                {Number(i.quantity) <= Number(i.reorderLevel ?? 0) ? <Badge variant="destructive" className="gap-1"><AlertTriangle className="h-3 w-3" />{i.quantity}</Badge> : i.quantity}
-              </TableCell>
-              <TableCell className="text-right">{i.reorderLevel}</TableCell>
-              <TableCell className="text-right">{money(i.unitCost ?? 0)}</TableCell>
-              <TableCell className="flex gap-1 justify-end">
-                {canManage && <Button size="sm" variant="outline" onClick={() => setOpenT(i)}><ArrowUpDown className="h-4 w-4 mr-1" /> Move</Button>}
-                {canManage && <Button variant="ghost" size="icon" onClick={() => setEditing(i)}><Pencil className="h-4 w-4" /></Button>}
-                {canManage && <Button variant="ghost" size="icon" onClick={() => { if (confirm(`Delete ${i.name}?`)) remove.mutate(i.id); }}><Trash2 className="h-4 w-4 text-destructive" /></Button>}
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table></div>
-      <PaginationBar page={page} totalPages={totalPages} total={total} pageSize={pageSize} onPageChange={setPage} />
+      <div className="p-6">
+        <Tabs defaultValue="items">
+          <TabsList>
+            <TabsTrigger value="items">Items</TabsTrigger>
+            <TabsTrigger value="history">Stock history</TabsTrigger>
+          </TabsList>
+          <TabsContent value="items">
+            <div className="rounded-lg border bg-card mt-4"><Table>
+              <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Category</TableHead><TableHead className="text-right">Qty</TableHead><TableHead className="text-right">Reorder</TableHead><TableHead className="text-right">Unit cost</TableHead><TableHead></TableHead></TableRow></TableHeader>
+              <TableBody>
+                {data.length === 0 ? <TableRow><TableCell colSpan={6}><EmptyState /></TableCell></TableRow> : pagedInv.map((i) => (
+                  <TableRow key={i.id}>
+                    <TableCell className="font-medium">{i.name}</TableCell>
+                    <TableCell>{i.category ?? "—"}</TableCell>
+                    <TableCell className="text-right">
+                      {Number(i.quantity) <= Number(i.reorderLevel ?? 0) ? <Badge variant="destructive" className="gap-1"><AlertTriangle className="h-3 w-3" />{i.quantity}</Badge> : i.quantity}
+                    </TableCell>
+                    <TableCell className="text-right">{i.reorderLevel}</TableCell>
+                    <TableCell className="text-right">{money(i.unitCost ?? 0)}</TableCell>
+                    <TableCell className="flex gap-1 justify-end">
+                      {canManage && <Button size="sm" variant="outline" onClick={() => setOpenT(i)}><ArrowUpDown className="h-4 w-4 mr-1" /> Move</Button>}
+                      {canManage && <Button variant="ghost" size="icon" onClick={() => setEditing(i)}><Pencil className="h-4 w-4" /></Button>}
+                      {canManage && <Button variant="ghost" size="icon" onClick={() => { if (confirm(`Delete ${i.name}?`)) remove.mutate(i.id); }}><Trash2 className="h-4 w-4 text-destructive" /></Button>}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table></div>
+            <PaginationBar page={page} totalPages={totalPages} total={total} pageSize={pageSize} onPageChange={setPage} />
+          </TabsContent>
+          <TabsContent value="history">
+            <StockHistory />
+          </TabsContent>
+        </Tabs>
       </div>
       <Dialog open={!!openT} onOpenChange={(o) => !o && setOpenT(null)}>
         {openT && <TxnForm item={openT} onSubmit={(f: any) => move.mutate(f)} />}
@@ -96,6 +109,47 @@ function InventoryPage() {
         {editing && <ItemForm initial={editing} title="Edit item" hideQuantity onSubmit={(f: any) => update.mutate(f)} />}
       </Dialog>
     </>
+  );
+}
+
+function StockHistory() {
+  const [yearId, setYearId] = useState("");
+  const { data = [] } = useQuery({ queryKey: ["inv-txns"], queryFn: () => api.inventory.transactions.list() });
+  const { data: years = [] } = useQuery({ queryKey: ["years-inventory"], queryFn: () => api.academicYears.list() });
+  const selectedYear = years.find((y) => y.id === yearId);
+  const filtered = selectedYear
+    ? data.filter((t) => t.occurredOn >= selectedYear.startDate && t.occurredOn <= selectedYear.endDate)
+    : data;
+  const sorted = [...filtered].sort((a, b) => b.occurredOn.localeCompare(a.occurredOn));
+  const { pageItems: pagedTxns, page, setPage, totalPages, pageSize, total } = usePagination(sorted, 25, yearId);
+  return (
+    <div className="space-y-3 mt-4">
+      <div className="flex items-center justify-end gap-2">
+        <Label className="text-sm">Year</Label>
+        <Select value={yearId} onValueChange={setYearId}>
+          <SelectTrigger className="w-36"><SelectValue placeholder="All years" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="">All years</SelectItem>
+            {years.map((y) => <SelectItem key={y.id} value={y.id}>{y.name}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="rounded-lg border bg-card"><Table>
+        <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Item</TableHead><TableHead>Direction</TableHead><TableHead className="text-right">Qty</TableHead><TableHead>Reason</TableHead></TableRow></TableHeader>
+        <TableBody>
+          {sorted.length === 0 ? <TableRow><TableCell colSpan={5}><EmptyState /></TableCell></TableRow> : pagedTxns.map((t) => (
+            <TableRow key={t.id}>
+              <TableCell>{t.occurredOn}</TableCell>
+              <TableCell>{t.item?.name ?? "—"}</TableCell>
+              <TableCell>{t.direction}</TableCell>
+              <TableCell className="text-right">{t.quantity}</TableCell>
+              <TableCell className="text-muted-foreground">{t.reason ?? "—"}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table></div>
+      <PaginationBar page={page} totalPages={totalPages} total={total} pageSize={pageSize} onPageChange={setPage} />
+    </div>
   );
 }
 

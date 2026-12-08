@@ -115,8 +115,11 @@ export const api = {
   pupils: {
     list: (q?: string, page = 0, size = 50) =>
       get<PageResponse<Pupil>>("/pupils", { q, page, size }),
-    all: () => get<Pupil[]>("/pupils/all"),
-    byClass: (classId: string) => get<Pupil[]>(`/pupils/class/${classId}`),
+    // academicYearId, when given, returns the historical roster as it stood that year
+    // (from PupilEnrollment) instead of each pupil's current class.
+    all: (academicYearId?: string) => get<Pupil[]>("/pupils/all", { academicYearId }),
+    byClass: (classId: string, academicYearId?: string) =>
+      get<Pupil[]>(`/pupils/class/${classId}`, { academicYearId }),
     get: (id: string) => get<Pupil>(`/pupils/${id}`),
     create: (data: Partial<Pupil>) => post<Pupil>("/pupils", data),
     update: (id: string, data: Partial<Pupil>) => put<Pupil>(`/pupils/${id}`, data),
@@ -201,8 +204,13 @@ export const api = {
       delete: (id: string) => del(`/fees/items/${id}`),
     },
     invoices: {
-      list: (params?: { pupilId?: string; termId?: string; classId?: string; grade?: string }) =>
-        get<Invoice[]>("/fees/invoices", params),
+      list: (params?: {
+        pupilId?: string;
+        termId?: string;
+        classId?: string;
+        grade?: string;
+        academicYearId?: string;
+      }) => get<Invoice[]>("/fees/invoices", params),
       get: (id: string) => get<Invoice>(`/fees/invoices/${id}`),
       create: (data: Partial<Invoice>) => post<Invoice>("/fees/invoices", data),
       bulkCreate: (data: Partial<Invoice>[]) => post<Invoice[]>("/fees/invoices/bulk", data),
@@ -210,6 +218,10 @@ export const api = {
       delete: (id: string) => del(`/fees/invoices/${id}`),
       payOnline: (id: string, data: { amount: number; phone: string; operator: string }) =>
         post<GatewayTransaction>(`/fees/invoices/${id}/pay-online`, data),
+      // Display-only summary: total still outstanding on invoices from before this year —
+      // never a mutating ledger entry, just a live-computed line for the year view.
+      balanceBroughtForward: (academicYearId: string) =>
+        get<number>("/fees/invoices/balance-brought-forward", { academicYearId }),
     },
     gatewayTransactionStatus: (reference: string) =>
       get<GatewayTransaction>(`/fees/gateway-transactions/${reference}`),
@@ -372,7 +384,8 @@ export const api = {
       delete: (id: string) => del(`/transport/points/${id}`),
     },
     assignments: {
-      list: (routeId?: string) => get<TransportAssignment[]>("/transport/assignments", { routeId }),
+      list: (params?: { routeId?: string; academicYearId?: string }) =>
+        get<TransportAssignment[]>("/transport/assignments", params),
       create: (data: {
         pupilId: string;
         routeId: string;

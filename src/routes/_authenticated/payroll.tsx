@@ -28,6 +28,7 @@ function PayrollPage() {
   // payroll:reverse (correcting/deleting a recorded payslip) is admin-tier only by default.
   const canReverse = hasAny(roles, ADMIN_ROLES);
   const [periodId, setPeriodId] = useState<string>("");
+  const [yearId, setYearId] = useState<string>("");
   const [openP, setOpenP] = useState(false);
   const [openS, setOpenS] = useState(false);
   const [printSlip, setPrintSlip] = useState<any | null>(null);
@@ -37,10 +38,22 @@ function PayrollPage() {
     queryKey: ["periods"],
     queryFn: () => api.payroll.periods.list(),
   });
+  const { data: years = [] } = useQuery({
+    queryKey: ["years-payroll"],
+    queryFn: () => api.academicYears.list(),
+  });
+  const selectedYear = years.find((y) => y.id === yearId);
+  const filteredPeriods = selectedYear
+    ? periods.filter((p) => p.periodStart <= selectedYear.endDate && p.periodEnd >= selectedYear.startDate)
+    : periods;
 
   useEffect(() => {
-    if (periods.length && !periodId) setPeriodId(periods[0].id);
-  }, [periods]);
+    if (filteredPeriods.length && !filteredPeriods.some((p) => p.id === periodId)) {
+      setPeriodId(filteredPeriods[0].id);
+    } else if (!filteredPeriods.length) {
+      setPeriodId("");
+    }
+  }, [filteredPeriods]);
   const { data: staff = [] } = useQuery({ queryKey: ["staff-min"], queryFn: () => api.staff.all() });
   const { data: slips = [] } = useQuery({
     queryKey: ["payslips", periodId],
@@ -99,10 +112,20 @@ function PayrollPage() {
       <div className="p-6 space-y-4">
         <div className="flex flex-wrap items-end gap-3">
           <div>
+            <Label>Year</Label>
+            <Select value={yearId} onValueChange={setYearId}>
+              <SelectTrigger className="w-36"><SelectValue placeholder="All years" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="">All years</SelectItem>
+                {years.map((y) => <SelectItem key={y.id} value={y.id}>{y.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
             <Label>Period</Label>
             <Select value={periodId} onValueChange={setPeriodId}>
               <SelectTrigger className="w-56"><SelectValue placeholder="Select period" /></SelectTrigger>
-              <SelectContent>{periods.map((p) => <SelectItem key={p.id} value={p.id}>{p.periodLabel}</SelectItem>)}</SelectContent>
+              <SelectContent>{filteredPeriods.map((p) => <SelectItem key={p.id} value={p.id}>{p.periodLabel}</SelectItem>)}</SelectContent>
             </Select>
           </div>
           {period && <Badge variant={period.status === "PAID" ? "default" : "secondary"}>{period.status.toLowerCase()}</Badge>}

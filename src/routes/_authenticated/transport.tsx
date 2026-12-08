@@ -234,8 +234,14 @@ function Assignments() {
   const { permissions } = useAuth();
   const canManage = hasPermission(permissions, "transport:manage");
   const [open, setOpen] = useState(false);
-  const { data = [] } = useQuery({ queryKey: ["tx-assign"], queryFn: () => api.transport.assignments.list() });
-  const { pageItems: pagedAssignments, page, setPage, totalPages, pageSize, total } = usePagination(data, 25);
+  const [yearFilter, setYearFilter] = useState("");
+  const viewingHistory = !!yearFilter;
+  const { data: years = [] } = useQuery({ queryKey: ["years-transport"], queryFn: () => api.academicYears.list() });
+  const { data = [] } = useQuery({
+    queryKey: ["tx-assign", yearFilter],
+    queryFn: () => api.transport.assignments.list({ academicYearId: yearFilter || undefined }),
+  });
+  const { pageItems: pagedAssignments, page, setPage, totalPages, pageSize, total } = usePagination(data, 25, yearFilter);
   // Only feed the Assign-pupil dialog, which never renders without transport:manage.
   const { data: pupils = [] } = useQuery({ queryKey: ["pupils-min"], enabled: canManage, queryFn: () => api.pupils.all() });
   const { data: routes = [] } = useQuery({ queryKey: ["routes-min"], enabled: canManage, queryFn: () => api.transport.routes.list() });
@@ -258,7 +264,26 @@ function Assignments() {
   const selectedRoute = routes.find((r) => r.id === f.routeId);
   return (
     <div className="space-y-3 mt-4">
-      {canManage && (
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <div>
+          {viewingHistory && (
+            <p className="text-xs text-muted-foreground">
+              Showing route assignments as of {years.find((y) => y.id === yearFilter)?.name} — read-only.
+            </p>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <Label className="text-sm">Year</Label>
+          <Select value={yearFilter} onValueChange={setYearFilter}>
+            <SelectTrigger className="w-40"><SelectValue placeholder="Current roster" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="">Current roster</SelectItem>
+              {years.map((y) => <SelectItem key={y.id} value={y.id}>{y.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+      {canManage && !viewingHistory && (
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogTrigger asChild><Button><Plus className="h-4 w-4 mr-1" /> Assign pupil</Button></DialogTrigger>
         <DialogContent><DialogHeader><DialogTitle>Assign pupil to route</DialogTitle></DialogHeader>
@@ -301,7 +326,7 @@ function Assignments() {
               <TableCell>{a.route?.name}</TableCell>
               <TableCell>{a.pickupPointRef?.name ?? a.pickupPoint ?? "—"}</TableCell>
               <TableCell className="text-right">{money(a.pickupPointRef?.fee ?? a.route?.fee ?? 0)}</TableCell>
-              <TableCell className="text-right">{canManage && <Button variant="ghost" size="icon" onClick={() => { if (confirm("Remove assignment?")) remove.mutate(a.id); }}><Trash2 className="h-4 w-4 text-destructive" /></Button>}</TableCell>
+              <TableCell className="text-right">{canManage && !viewingHistory && <Button variant="ghost" size="icon" onClick={() => { if (confirm("Remove assignment?")) remove.mutate(a.id); }}><Trash2 className="h-4 w-4 text-destructive" /></Button>}</TableCell>
             </TableRow>
           ))}
         </TableBody>

@@ -378,8 +378,14 @@ function Sales() {
   const { permissions } = useAuth();
   const canManage = hasPermission(permissions, "canteen:manage");
   const [open, setOpen] = useState(false);
+  const [yearId, setYearId] = useState("");
   const { data = [] } = useQuery({ queryKey: ["canteen-sales"], queryFn: () => api.canteen.sales.list() });
-  const { pageItems: pagedSales, page, setPage, totalPages, pageSize, total } = usePagination(data, 25);
+  const { data: years = [] } = useQuery({ queryKey: ["years-canteen"], queryFn: () => api.academicYears.list() });
+  const selectedYear = years.find((y) => y.id === yearId);
+  const filtered = selectedYear
+    ? data.filter((s: any) => s.servedOn >= selectedYear.startDate && s.servedOn <= selectedYear.endDate)
+    : data;
+  const { pageItems: pagedSales, page, setPage, totalPages, pageSize, total } = usePagination(filtered, 25, yearId);
   // Only feed the Record-sale dialog, which never renders without canteen:manage.
   const { data: items = [] } = useQuery({ queryKey: ["canteen-menu-avail"], enabled: canManage, queryFn: () => api.canteen.menu.list() });
   const { data: pupils = [] } = useQuery({ queryKey: ["pupils-mini"], enabled: canManage, queryFn: () => api.pupils.all() });
@@ -460,10 +466,20 @@ function Sales() {
         </DialogContent>
       </Dialog>
       )}
+      <div className="flex items-center justify-end gap-2">
+        <Label className="text-sm">Year</Label>
+        <Select value={yearId} onValueChange={setYearId}>
+          <SelectTrigger className="w-36"><SelectValue placeholder="All years" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="">All years</SelectItem>
+            {years.map((y) => <SelectItem key={y.id} value={y.id}>{y.name}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </div>
       <div className="rounded-lg border bg-card"><Table>
         <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Item</TableHead><TableHead>Pupil</TableHead><TableHead>Class</TableHead><TableHead>Qty</TableHead><TableHead>Method</TableHead><TableHead className="text-right">Total</TableHead><TableHead></TableHead></TableRow></TableHeader>
         <TableBody>
-          {data.length === 0 ? <TableRow><TableCell colSpan={8}><EmptyState /></TableCell></TableRow> : pagedSales.map((r: any) => (
+          {filtered.length === 0 ? <TableRow><TableCell colSpan={8}><EmptyState /></TableCell></TableRow> : pagedSales.map((r: any) => (
             <TableRow key={r.id}>
               <TableCell>{r.servedOn}</TableCell>
               <TableCell>{r.itemName}</TableCell>

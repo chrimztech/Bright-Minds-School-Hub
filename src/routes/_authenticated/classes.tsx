@@ -127,10 +127,16 @@ function RosterDialog({ schoolClass }: { schoolClass: SchoolClass }) {
   const [search, setSearch] = useState("");
   const [printOpen, setPrintOpen] = useState(false);
   const { data: school } = useSchool();
+  const { data: years = [] } = useQuery({ queryKey: ["years-pupils"], queryFn: () => api.academicYears.list() });
+  // "" = this class's live roster (editable). A past year reconstructs who was actually
+  // in this class that year from enrollment history — read-only, same reasoning as the
+  // Pupils page's own year filter.
+  const [yearFilter, setYearFilter] = useState("");
+  const viewingHistory = yearFilter !== "";
 
   const { data: inClass = [], isLoading } = useQuery({
-    queryKey: ["pupils-by-class", schoolClass.id],
-    queryFn: () => api.pupils.byClass(schoolClass.id),
+    queryKey: ["pupils-by-class", schoolClass.id, yearFilter],
+    queryFn: () => api.pupils.byClass(schoolClass.id, yearFilter || undefined),
   });
   // Only feeds the "add pupil to class" picker, which is itself gated by pupils:edit.
   const { data: allPupils = [] } = useQuery({ queryKey: ["pupils-all"], enabled: canEditPupils, queryFn: () => api.pupils.all() });
@@ -165,7 +171,22 @@ function RosterDialog({ schoolClass }: { schoolClass: SchoolClass }) {
         </DialogTitle>
       </DialogHeader>
       <div className="space-y-4">
-        {canEditPupils && (
+        <div>
+          <Label className="text-sm">Year</Label>
+          <Select value={yearFilter} onValueChange={setYearFilter}>
+            <SelectTrigger className="w-full"><SelectValue placeholder="Current roster" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="">Current roster</SelectItem>
+              {years.map((y) => <SelectItem key={y.id} value={y.id}>{y.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          {viewingHistory && (
+            <p className="text-xs text-muted-foreground mt-1">
+              Showing who was in this class during {years.find((y) => y.id === yearFilter)?.name} — read-only.
+            </p>
+          )}
+        </div>
+        {canEditPupils && !viewingHistory && (
           <div className="flex items-end gap-2">
             <div className="flex-1">
               <Label>Add pupil to class</Label>
@@ -195,7 +216,7 @@ function RosterDialog({ schoolClass }: { schoolClass: SchoolClass }) {
         )}
 
         <div>
-          <Label className="mb-1.5 block">Currently enrolled ({inClass.length})</Label>
+          <Label className="mb-1.5 block">{viewingHistory ? "Enrolled that year" : "Currently enrolled"} ({inClass.length})</Label>
           <div className="rounded-lg border bg-card">
             <Table>
               <TableBody>
@@ -209,7 +230,7 @@ function RosterDialog({ schoolClass }: { schoolClass: SchoolClass }) {
                       <TableCell className="font-medium py-2">{p.fullName}</TableCell>
                       <TableCell className="font-mono text-[11.5px] text-muted-foreground py-2">{p.admissionNo}</TableCell>
                       <TableCell className="text-right py-2">
-                        {canEditPupils && (
+                        {canEditPupils && !viewingHistory && (
                           <Button
                             variant="ghost" size="sm"
                             disabled={setClass.isPending}
