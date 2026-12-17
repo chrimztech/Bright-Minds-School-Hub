@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { money } from "@/lib/format";
 import { EmptyState } from "@/components/EmptyState";
 import { useAuth, hasPermission } from "@/lib/auth";
+import { useAcademicYear } from "@/lib/academicYear";
 import { usePagination } from "@/hooks/use-pagination";
 import { PaginationBar } from "@/components/PaginationBar";
 
@@ -234,9 +235,7 @@ function Assignments() {
   const { permissions } = useAuth();
   const canManage = hasPermission(permissions, "transport:manage");
   const [open, setOpen] = useState(false);
-  const [yearFilter, setYearFilter] = useState("");
-  const viewingHistory = !!yearFilter;
-  const { data: years = [] } = useQuery({ queryKey: ["years-transport"], queryFn: () => api.academicYears.list() });
+  const { years, selectedYearId: yearFilter, isHistoricalYear: viewingHistory } = useAcademicYear();
   const { data = [] } = useQuery({
     queryKey: ["tx-assign", yearFilter],
     queryFn: () => api.transport.assignments.list({ academicYearId: yearFilter || undefined }),
@@ -264,25 +263,12 @@ function Assignments() {
   const selectedRoute = routes.find((r) => r.id === f.routeId);
   return (
     <div className="space-y-3 mt-4">
-      <div className="flex items-center justify-between flex-wrap gap-2">
-        <div>
-          {viewingHistory && (
-            <p className="text-xs text-muted-foreground">
-              Showing route assignments as of {years.find((y) => y.id === yearFilter)?.name} — read-only.
-            </p>
-          )}
-        </div>
-        <div className="flex items-center gap-2">
-          <Label className="text-sm">Year</Label>
-          <Select value={yearFilter} onValueChange={setYearFilter}>
-            <SelectTrigger className="w-40"><SelectValue placeholder="Current roster" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="">Current roster</SelectItem>
-              {years.map((y) => <SelectItem key={y.id} value={y.id}>{y.name}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
+      {viewingHistory && (
+        <p className="text-xs text-muted-foreground rounded-lg bg-muted/50 px-3 py-2">
+          Showing route assignments as of {years.find((y) => y.id === yearFilter)?.name} — read-only.
+          Change the year from the switcher in the header to view a different one.
+        </p>
+      )}
       {canManage && !viewingHistory && (
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogTrigger asChild><Button><Plus className="h-4 w-4 mr-1" /> Assign pupil</Button></DialogTrigger>

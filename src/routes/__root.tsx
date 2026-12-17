@@ -11,6 +11,7 @@ import { type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { AuthProvider } from "@/lib/auth";
+import { AcademicYearProvider } from "@/lib/academicYear";
 import { Toaster } from "@/components/ui/sonner";
 
 function NotFoundComponent() {
@@ -120,8 +121,10 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <Outlet />
-        <Toaster richColors position="top-right" />
+        <AcademicYearProvider>
+          <Outlet />
+          <Toaster richColors position="top-right" />
+        </AcademicYearProvider>
       </AuthProvider>
     </QueryClientProvider>
   );

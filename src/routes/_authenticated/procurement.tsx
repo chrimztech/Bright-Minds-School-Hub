@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { money } from "@/lib/format";
 import { EmptyState } from "@/components/EmptyState";
 import { useAuth, hasPermission } from "@/lib/auth";
+import { useAcademicYear } from "@/lib/academicYear";
 import { usePagination } from "@/hooks/use-pagination";
 import { PaginationBar } from "@/components/PaginationBar";
 
@@ -133,13 +134,11 @@ function POs() {
   const { permissions } = useAuth();
   const canManage = hasPermission(permissions, "procurement:manage");
   const [open, setOpen] = useState(false);
-  const [yearId, setYearId] = useState("");
+  const { selectedYearId: yearId, selectedYear } = useAcademicYear();
   // Only feed the New-PO dialog, which never renders without procurement:manage.
   const { data: sups = [] } = useQuery({ queryKey: ["sups-min"], enabled: canManage, queryFn: () => api.procurement.suppliers.list() });
   const { data: invItems = [] } = useQuery({ queryKey: ["inventory-min"], enabled: canManage, queryFn: () => api.inventory.items.list() });
   const { data = [] } = useQuery({ queryKey: ["pos"], queryFn: () => api.procurement.orders.list() });
-  const { data: years = [] } = useQuery({ queryKey: ["years-procurement"], queryFn: () => api.academicYears.list() });
-  const selectedYear = years.find((y: any) => y.id === yearId);
   const filteredPos = selectedYear
     ? data.filter((p: any) => p.orderDate >= selectedYear.startDate && p.orderDate <= selectedYear.endDate)
     : data;
@@ -228,16 +227,6 @@ function POs() {
         </DialogContent>
       </Dialog>
       )}
-      <div className="flex items-center justify-end gap-2">
-        <Label className="text-sm">Year</Label>
-        <Select value={yearId} onValueChange={setYearId}>
-          <SelectTrigger className="w-36"><SelectValue placeholder="All years" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="">All years</SelectItem>
-            {years.map((y: any) => <SelectItem key={y.id} value={y.id}>{y.name}</SelectItem>)}
-          </SelectContent>
-        </Select>
-      </div>
       <div className="rounded-lg border bg-card"><Table>
         <TableHeader><TableRow><TableHead>PO no</TableHead><TableHead>Supplier</TableHead><TableHead>Date</TableHead><TableHead className="text-right">Total</TableHead><TableHead>Status</TableHead><TableHead></TableHead></TableRow></TableHeader>
         <TableBody>

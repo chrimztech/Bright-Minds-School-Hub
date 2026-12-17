@@ -16,6 +16,7 @@ import { money } from "@/lib/format";
 import { EmptyState } from "@/components/EmptyState";
 import { PrintOverlay, DocHeader, useSchool } from "@/components/PrintableDoc";
 import { useAuth, hasAny, ADMIN_ROLES } from "@/lib/auth";
+import { useAcademicYear } from "@/lib/academicYear";
 
 export const Route = createFileRoute("/_authenticated/payroll")({
   head: () => ({ meta: [{ title: "Payroll" }] }),
@@ -28,7 +29,7 @@ function PayrollPage() {
   // payroll:reverse (correcting/deleting a recorded payslip) is admin-tier only by default.
   const canReverse = hasAny(roles, ADMIN_ROLES);
   const [periodId, setPeriodId] = useState<string>("");
-  const [yearId, setYearId] = useState<string>("");
+  const { selectedYear } = useAcademicYear();
   const [openP, setOpenP] = useState(false);
   const [openS, setOpenS] = useState(false);
   const [printSlip, setPrintSlip] = useState<any | null>(null);
@@ -38,11 +39,6 @@ function PayrollPage() {
     queryKey: ["periods"],
     queryFn: () => api.payroll.periods.list(),
   });
-  const { data: years = [] } = useQuery({
-    queryKey: ["years-payroll"],
-    queryFn: () => api.academicYears.list(),
-  });
-  const selectedYear = years.find((y) => y.id === yearId);
   const filteredPeriods = selectedYear
     ? periods.filter((p) => p.periodStart <= selectedYear.endDate && p.periodEnd >= selectedYear.startDate)
     : periods;
@@ -111,16 +107,6 @@ function PayrollPage() {
         } />
       <div className="p-6 space-y-4">
         <div className="flex flex-wrap items-end gap-3">
-          <div>
-            <Label>Year</Label>
-            <Select value={yearId} onValueChange={setYearId}>
-              <SelectTrigger className="w-36"><SelectValue placeholder="All years" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="">All years</SelectItem>
-                {years.map((y) => <SelectItem key={y.id} value={y.id}>{y.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
           <div>
             <Label>Period</Label>
             <Select value={periodId} onValueChange={setPeriodId}>

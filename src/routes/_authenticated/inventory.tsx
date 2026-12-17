@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { money } from "@/lib/format";
 import { EmptyState } from "@/components/EmptyState";
 import { useAuth, hasPermission } from "@/lib/auth";
+import { useAcademicYear } from "@/lib/academicYear";
 import { usePagination } from "@/hooks/use-pagination";
 import { PaginationBar } from "@/components/PaginationBar";
 
@@ -113,27 +114,15 @@ function InventoryPage() {
 }
 
 function StockHistory() {
-  const [yearId, setYearId] = useState("");
+  const { selectedYear } = useAcademicYear();
   const { data = [] } = useQuery({ queryKey: ["inv-txns"], queryFn: () => api.inventory.transactions.list() });
-  const { data: years = [] } = useQuery({ queryKey: ["years-inventory"], queryFn: () => api.academicYears.list() });
-  const selectedYear = years.find((y) => y.id === yearId);
   const filtered = selectedYear
     ? data.filter((t) => t.occurredOn >= selectedYear.startDate && t.occurredOn <= selectedYear.endDate)
     : data;
   const sorted = [...filtered].sort((a, b) => b.occurredOn.localeCompare(a.occurredOn));
-  const { pageItems: pagedTxns, page, setPage, totalPages, pageSize, total } = usePagination(sorted, 25, yearId);
+  const { pageItems: pagedTxns, page, setPage, totalPages, pageSize, total } = usePagination(sorted, 25, selectedYear?.id ?? "");
   return (
     <div className="space-y-3 mt-4">
-      <div className="flex items-center justify-end gap-2">
-        <Label className="text-sm">Year</Label>
-        <Select value={yearId} onValueChange={setYearId}>
-          <SelectTrigger className="w-36"><SelectValue placeholder="All years" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="">All years</SelectItem>
-            {years.map((y) => <SelectItem key={y.id} value={y.id}>{y.name}</SelectItem>)}
-          </SelectContent>
-        </Select>
-      </div>
       <div className="rounded-lg border bg-card"><Table>
         <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Item</TableHead><TableHead>Direction</TableHead><TableHead className="text-right">Qty</TableHead><TableHead>Reason</TableHead></TableRow></TableHeader>
         <TableBody>

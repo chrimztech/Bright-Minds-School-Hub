@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { money } from "@/lib/format";
 import { EmptyState } from "@/components/EmptyState";
 import { useAuth, hasPermission } from "@/lib/auth";
+import { useAcademicYear } from "@/lib/academicYear";
 import { usePagination } from "@/hooks/use-pagination";
 import { PaginationBar } from "@/components/PaginationBar";
 import { addWeeks, addMonths, format, parseISO } from "date-fns";
@@ -378,10 +379,8 @@ function Sales() {
   const { permissions } = useAuth();
   const canManage = hasPermission(permissions, "canteen:manage");
   const [open, setOpen] = useState(false);
-  const [yearId, setYearId] = useState("");
+  const { selectedYearId: yearId, selectedYear } = useAcademicYear();
   const { data = [] } = useQuery({ queryKey: ["canteen-sales"], queryFn: () => api.canteen.sales.list() });
-  const { data: years = [] } = useQuery({ queryKey: ["years-canteen"], queryFn: () => api.academicYears.list() });
-  const selectedYear = years.find((y) => y.id === yearId);
   const filtered = selectedYear
     ? data.filter((s: any) => s.servedOn >= selectedYear.startDate && s.servedOn <= selectedYear.endDate)
     : data;
@@ -466,16 +465,6 @@ function Sales() {
         </DialogContent>
       </Dialog>
       )}
-      <div className="flex items-center justify-end gap-2">
-        <Label className="text-sm">Year</Label>
-        <Select value={yearId} onValueChange={setYearId}>
-          <SelectTrigger className="w-36"><SelectValue placeholder="All years" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="">All years</SelectItem>
-            {years.map((y) => <SelectItem key={y.id} value={y.id}>{y.name}</SelectItem>)}
-          </SelectContent>
-        </Select>
-      </div>
       <div className="rounded-lg border bg-card"><Table>
         <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Item</TableHead><TableHead>Pupil</TableHead><TableHead>Class</TableHead><TableHead>Qty</TableHead><TableHead>Method</TableHead><TableHead className="text-right">Total</TableHead><TableHead></TableHead></TableRow></TableHeader>
         <TableBody>

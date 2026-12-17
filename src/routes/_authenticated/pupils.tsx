@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Plus, Search, Upload, Download, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth, hasAny, ADMIN_ROLES } from "@/lib/auth";
+import { useAcademicYear } from "@/lib/academicYear";
 import { ImageUploadField } from "@/components/ImageUploadField";
 import { usePagination } from "@/hooks/use-pagination";
 import { PaginationBar } from "@/components/PaginationBar";
@@ -39,12 +40,11 @@ function Pupils() {
   const { data: classes = [] } = useQuery({ queryKey: ["classes"], queryFn: () => api.classes.list() });
   const { data: guardians = [] } = useQuery({ queryKey: ["guardians-pick"], queryFn: () => api.guardians.list() });
   const { data: transportRoutes = [] } = useQuery({ queryKey: ["transport-routes"], queryFn: () => api.transport.routes.list() });
-  const { data: years = [] } = useQuery({ queryKey: ["years-pupils"], queryFn: () => api.academicYears.list() });
-  // "" = the live roster (current classes, fully editable). Any other value is a past
-  // year's roster reconstructed from PupilEnrollment history — read-only, since editing a
-  // closed year's enrollment doesn't mean anything.
-  const [yearFilter, setYearFilter] = useState("");
-  const viewingHistory = yearFilter !== "";
+  // The global year switcher (header/dashboard) drives this everywhere now. Being on the
+  // current year (or "All years") means the live roster, fully editable; any other,
+  // specific past year reconstructs that year's roster from PupilEnrollment history —
+  // read-only, since editing a closed year's enrollment doesn't mean anything.
+  const { years, selectedYearId: yearFilter, isHistoricalYear: viewingHistory } = useAcademicYear();
 
   // Teachers only see pupils in the class(es) they're the class teacher for, not the
   // whole school — matches the same "my classes" scoping used on Attendance/Marks.
@@ -180,15 +180,6 @@ function Pupils() {
             <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
             <Input className="pl-9" placeholder="Search name or admission no…" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
-          {!isTeacher && (
-            <Select value={yearFilter} onValueChange={setYearFilter}>
-              <SelectTrigger className="w-[160px]"><SelectValue placeholder="Current roster" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="">Current roster</SelectItem>
-                {years.map((y) => <SelectItem key={y.id} value={y.id}>{y.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          )}
           <Select value={classFilter} onValueChange={setClassFilter}>
             <SelectTrigger className="w-[160px]"><SelectValue placeholder="All classes" /></SelectTrigger>
             <SelectContent>

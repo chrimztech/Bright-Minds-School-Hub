@@ -37,6 +37,7 @@ import { toast } from "sonner";
 import { money } from "@/lib/format";
 import { EmptyState } from "@/components/EmptyState";
 import { useAuth, hasPermission } from "@/lib/auth";
+import { useAcademicYear } from "@/lib/academicYear";
 import { usePagination } from "@/hooks/use-pagination";
 import { PaginationBar } from "@/components/PaginationBar";
 
@@ -304,16 +305,11 @@ function Sales() {
   const { permissions } = useAuth();
   const canManage = hasPermission(permissions, "uniform:manage");
   const [open, setOpen] = useState(false);
-  const [yearId, setYearId] = useState("");
+  const { selectedYearId: yearId, selectedYear } = useAcademicYear();
   const { data = [] } = useQuery({
     queryKey: ["uniform-sales"],
     queryFn: () => api.uniform.sales.list(),
   });
-  const { data: years = [] } = useQuery({
-    queryKey: ["years-uniform"],
-    queryFn: () => api.academicYears.list(),
-  });
-  const selectedYear = years.find((y) => y.id === yearId);
   const filtered = selectedYear
     ? data.filter((inv) => {
         const d = inv.createdAt?.slice(0, 10);
@@ -455,22 +451,6 @@ function Sales() {
         </Dialog>
       )}
 
-      <div className="flex items-center justify-end gap-2">
-        <Label className="text-sm">Year</Label>
-        <Select value={yearId} onValueChange={setYearId}>
-          <SelectTrigger className="w-36">
-            <SelectValue placeholder="All years" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="">All years</SelectItem>
-            {years.map((y) => (
-              <SelectItem key={y.id} value={y.id}>
-                {y.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
 
       <Card>
         <CardContent className="p-0">

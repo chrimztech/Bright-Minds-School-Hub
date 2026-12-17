@@ -4,6 +4,7 @@ import { CalendarDays, ChevronDown, LogOut, Menu } from "lucide-react";
 
 import { AppSidebar } from "@/components/AppSidebar";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { YearSwitcher } from "@/components/YearSwitcher";
 import { useAuth } from "@/lib/auth";
 
 export const Route = createFileRoute("/_authenticated")({
@@ -127,6 +128,8 @@ function AuthedShell() {
               <span>{today}</span>
             </div>
 
+            <YearSwitcher />
+
             <ThemeToggle />
 
             <div className="relative">
@@ -191,7 +194,7 @@ function AuthedShell() {
           </div>
         </header>
 
-        <main className="app-canvas min-h-0 flex-1 overflow-x-hidden">
+        <main className="app-canvas min-h-0 w-full min-w-0 flex-1 overflow-x-auto">
           <Outlet />
         </main>
       </div>

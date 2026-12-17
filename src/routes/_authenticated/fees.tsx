@@ -39,6 +39,7 @@ import { PrintOverlay, DocHeader, useSchool } from "@/components/PrintableDoc";
 import { ReceiptPrint } from "@/components/ReceiptPrint";
 import { ExportActions } from "@/components/ExportActions";
 import { useAuth, hasAny, hasPermission, ADMIN_ROLES } from "@/lib/auth";
+import { useAcademicYear } from "@/lib/academicYear";
 import { usePagination } from "@/hooks/use-pagination";
 import { PaginationBar } from "@/components/PaginationBar";
 import { BalanceBroughtForward } from "@/components/BalanceBroughtForward";
@@ -102,14 +103,10 @@ function InvoicesTab() {
   const [gradeFilter, setGradeFilter] = useState("");
   const [classFilter, setClassFilter] = useState("");
   const [pupilFilter, setPupilFilter] = useState("");
-  const [yearFilter, setYearFilter] = useState("");
+  const { selectedYearId: yearFilter } = useAcademicYear();
   const { data: terms = [] } = useQuery({
     queryKey: ["terms-all"],
     queryFn: () => api.academicYears.terms.all(),
-  });
-  const { data: years = [] } = useQuery({
-    queryKey: ["years-fees"],
-    queryFn: () => api.academicYears.list(),
   });
   const { data: classes = [] } = useQuery({
     queryKey: ["classes-fee-filter"],
@@ -216,22 +213,6 @@ function InvoicesTab() {
       {/* Filters */}
       <div className="no-print flex flex-wrap items-end gap-3">
         <div>
-          <Label className="text-sm">Year</Label>
-          <Select value={yearFilter} onValueChange={setYearFilter}>
-            <SelectTrigger className="w-36">
-              <SelectValue placeholder="All years" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="">All years</SelectItem>
-              {years.map((y) => (
-                <SelectItem key={y.id} value={y.id}>
-                  {y.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div>
           <Label className="text-sm">Term</Label>
           <Select value={termFilter} onValueChange={setTermFilter}>
             <SelectTrigger className="w-48">
@@ -303,7 +284,7 @@ function InvoicesTab() {
             </SelectContent>
           </Select>
         </div>
-        {(termFilter || gradeFilter || classFilter || pupilFilter || yearFilter) && (
+        {(termFilter || gradeFilter || classFilter || pupilFilter) && (
           <Button
             variant="ghost"
             size="sm"
@@ -312,7 +293,6 @@ function InvoicesTab() {
               setGradeFilter("");
               setClassFilter("");
               setPupilFilter("");
-              setYearFilter("");
             }}
           >
             Clear filters
@@ -622,7 +602,7 @@ function PaymentsTab() {
   const [pupilFilter, setPupilFilter] = useState("");
   const [gradeFilter, setGradeFilter] = useState("");
   const [classFilter, setClassFilter] = useState("");
-  const [yearFilter, setYearFilter] = useState("");
+  const { selectedYearId: yearFilter } = useAcademicYear();
   const { data: allPupils = [] } = useQuery({
     queryKey: ["pupils-pay-filter"],
     queryFn: () => api.pupils.all(),
@@ -630,10 +610,6 @@ function PaymentsTab() {
   const { data: classes = [] } = useQuery({
     queryKey: ["classes-fee-filter"],
     queryFn: () => api.classes.list(),
-  });
-  const { data: years = [] } = useQuery({
-    queryKey: ["years-fees"],
-    queryFn: () => api.academicYears.list(),
   });
   const grades = Array.from(new Map(classes.map((c) => [c.name, c])).values());
   const classesInGrade = gradeFilter ? classes.filter((c) => c.name === gradeFilter) : classes;
@@ -774,22 +750,6 @@ function PaymentsTab() {
       {/* Filters */}
       <div className="no-print flex flex-wrap items-end gap-3">
         <div>
-          <Label className="text-sm">Year</Label>
-          <Select value={yearFilter} onValueChange={setYearFilter}>
-            <SelectTrigger className="w-36">
-              <SelectValue placeholder="All years" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="">All years</SelectItem>
-              {years.map((y) => (
-                <SelectItem key={y.id} value={y.id}>
-                  {y.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div>
           <Label className="text-sm">Grade</Label>
           <Select
             value={gradeFilter}
@@ -844,7 +804,7 @@ function PaymentsTab() {
             </SelectContent>
           </Select>
         </div>
-        {(pupilFilter || gradeFilter || classFilter || yearFilter) && (
+        {(pupilFilter || gradeFilter || classFilter) && (
           <Button
             variant="ghost"
             size="sm"
@@ -852,7 +812,6 @@ function PaymentsTab() {
               setPupilFilter("");
               setGradeFilter("");
               setClassFilter("");
-              setYearFilter("");
             }}
           >
             Clear filters
@@ -1292,7 +1251,7 @@ function FeeItemsTab() {
   });
   const [billOpen, setBillOpen] = useState(false);
   const [filterCat, setFilterCat] = useState("ALL");
-  const [yearFilter, setYearFilter] = useState("");
+  const { selectedYearId: yearFilter } = useAcademicYear();
   const { data = [] } = useQuery({ queryKey: ["fee_items"], queryFn: () => api.fees.items.list() });
   const { data: classes = [] } = useQuery({
     queryKey: ["classes-pick"],
@@ -1301,10 +1260,6 @@ function FeeItemsTab() {
   const { data: terms = [] } = useQuery({
     queryKey: ["terms-pick"],
     queryFn: () => api.academicYears.terms.all(),
-  });
-  const { data: years = [] } = useQuery({
-    queryKey: ["years-fees"],
-    queryFn: () => api.academicYears.list(),
   });
   const create = useMutation({
     mutationFn: () =>
@@ -1468,26 +1423,9 @@ function FeeItemsTab() {
             </button>
           ))}
         </div>
-        <div className="flex items-center gap-2">
-          <div>
-            <Select value={yearFilter} onValueChange={setYearFilter}>
-              <SelectTrigger className="w-36">
-                <SelectValue placeholder="All years" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="">All years</SelectItem>
-                {years.map((y) => (
-                  <SelectItem key={y.id} value={y.id}>
-                    {y.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <Button variant="default" onClick={() => setBillOpen(true)}>
-            <Receipt className="h-4 w-4 mr-1" /> Bill a class
-          </Button>
-        </div>
+        <Button variant="default" onClick={() => setBillOpen(true)}>
+          <Receipt className="h-4 w-4 mr-1" /> Bill a class
+        </Button>
       </div>
 
       <div className="rounded-lg border bg-card">

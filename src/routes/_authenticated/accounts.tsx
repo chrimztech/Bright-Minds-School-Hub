@@ -39,6 +39,7 @@ import { downloadCsv } from "@/lib/csv";
 import { EmptyState } from "@/components/EmptyState";
 import { ExportActions } from "@/components/ExportActions";
 import { useAuth, hasAny, ADMIN_ROLES } from "@/lib/auth";
+import { useAcademicYear } from "@/lib/academicYear";
 import { usePagination } from "@/hooks/use-pagination";
 import { PaginationBar } from "@/components/PaginationBar";
 import { BalanceBroughtForward } from "@/components/BalanceBroughtForward";
@@ -168,16 +169,11 @@ function Expenses() {
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [search, setSearch] = useState("");
-  const [yearId, setYearId] = useState("");
+  const { selectedYearId: yearId, selectedYear } = useAcademicYear();
   const { data = [] } = useQuery({
     queryKey: ["expenses"],
     queryFn: () => api.accounts.expenses.list(),
   });
-  const { data: years = [] } = useQuery({
-    queryKey: ["years-accounts"],
-    queryFn: () => api.academicYears.list(),
-  });
-  const selectedYear = years.find((y) => y.id === yearId);
 
   const filtered = data
     .filter((e) => filter === "ALL" || e.category === filter)
@@ -208,7 +204,7 @@ function Expenses() {
     }))
     .filter((f) => f.total > 0);
 
-  const filtersActive = method || fromDate || toDate || search || yearId;
+  const filtersActive = method || fromDate || toDate || search;
   const {
     pageItems: pagedExpenses,
     page,
@@ -319,22 +315,6 @@ function Expenses() {
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
-        <div>
-          <Label className="text-sm">Year</Label>
-          <Select value={yearId} onValueChange={setYearId}>
-            <SelectTrigger className="w-36">
-              <SelectValue placeholder="All years" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="">All years</SelectItem>
-              {years.map((y) => (
-                <SelectItem key={y.id} value={y.id}>
-                  {y.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
         {filtersActive && (
           <Button
             variant="ghost"
@@ -344,7 +324,6 @@ function Expenses() {
               setFromDate("");
               setToDate("");
               setSearch("");
-              setYearId("");
             }}
           >
             Clear filters
@@ -557,7 +536,7 @@ function Income() {
   const [filter, setFilter] = useState("ALL");
   const [classId, setClassId] = useState("");
   const [termId, setTermId] = useState("");
-  const [academicYearId, setAcademicYearId] = useState("");
+  const { selectedYearId: academicYearId } = useAcademicYear();
   const [pupilId, setPupilId] = useState("");
 
   const { data: classes = [] } = useQuery({
@@ -567,10 +546,6 @@ function Income() {
   const { data: terms = [] } = useQuery({
     queryKey: ["terms-accounts"],
     queryFn: () => api.academicYears.terms.all(),
-  });
-  const { data: years = [] } = useQuery({
-    queryKey: ["years-accounts"],
-    queryFn: () => api.academicYears.list(),
   });
   const { data: pupils = [] } = useQuery({
     queryKey: ["pupils-accounts"],
@@ -677,7 +652,7 @@ function Income() {
     }))
     .filter((f) => f.total > 0);
 
-  const filtersActive = classId || termId || academicYearId || pupilId;
+  const filtersActive = classId || termId || pupilId;
   const {
     pageItems: pagedVisible,
     page,
@@ -746,22 +721,6 @@ function Income() {
           </Select>
         </div>
         <div>
-          <Label className="text-sm">Year</Label>
-          <Select value={academicYearId} onValueChange={setAcademicYearId}>
-            <SelectTrigger className="w-36">
-              <SelectValue placeholder="All years" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="">All years</SelectItem>
-              {years.map((y) => (
-                <SelectItem key={y.id} value={y.id}>
-                  {y.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div>
           <Label className="text-sm">Pupil</Label>
           <Select value={pupilId} onValueChange={setPupilId}>
             <SelectTrigger className="w-56">
@@ -784,7 +743,6 @@ function Income() {
             onClick={() => {
               setClassId("");
               setTermId("");
-              setAcademicYearId("");
               setPupilId("");
             }}
           >

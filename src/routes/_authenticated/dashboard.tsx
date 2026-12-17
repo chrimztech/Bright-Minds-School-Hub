@@ -5,6 +5,7 @@ import { api, type DashboardLink } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useSchool } from "@/components/PrintableDoc";
 import { PageHeader } from "@/components/PageHeader";
+import { YearSwitcher } from "@/components/YearSwitcher";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
@@ -82,6 +83,8 @@ function Dashboard() {
       />
 
       <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:px-8 lg:pb-8">
+        <YearSwitcher variant="full" />
+
         {/* Welcome hero */}
         <div
           className="relative overflow-hidden rounded-3xl border border-white/10 shadow-depth-lg"

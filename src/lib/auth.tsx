@@ -9,6 +9,7 @@ type AuthCtx = {
   login: (identifier: string, password: string) => Promise<{ mustChangePassword: boolean }>;
   signOut: () => void;
   clearMustChangePassword: () => void;
+  setSelectedAcademicYearId: (id: string | null) => void;
 };
 
 const Ctx = createContext<AuthCtx>({
@@ -19,6 +20,7 @@ const Ctx = createContext<AuthCtx>({
   login: async () => ({ mustChangePassword: false }),
   signOut: () => {},
   clearMustChangePassword: () => {},
+  setSelectedAcademicYearId: () => {},
 });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -41,6 +43,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       permissions: (res as any).permissions ?? [],
       token: res.token,
       mustChangePassword: (res as any).mustChangePassword ?? false,
+      selectedAcademicYearId: (res as any).selectedAcademicYearId ?? null,
     };
     setToken(res.token);
     setStoredUser(authUser);
@@ -66,8 +69,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  // Mirrors the server-saved preference into the cached user object so a reload reflects
+  // the just-picked year immediately, without waiting on a round trip (see
+  // AcademicYearProvider, which calls this right after firing off the PUT).
+  const setSelectedAcademicYearId = useCallback((id: string | null) => {
+    setUser((prev) => {
+      if (!prev) return prev;
+      const updated = { ...prev, selectedAcademicYearId: id };
+      setStoredUser(updated);
+      return updated;
+    });
+  }, []);
+
   return (
-    <Ctx.Provider value={{ user, loading, roles: user?.roles ?? [], permissions: user?.permissions ?? [], login, signOut, clearMustChangePassword } as AuthCtx}>
+    <Ctx.Provider value={{ user, loading, roles: user?.roles ?? [], permissions: user?.permissions ?? [], login, signOut, clearMustChangePassword, setSelectedAcademicYearId } as AuthCtx}>
       {children}
     </Ctx.Provider>
   );

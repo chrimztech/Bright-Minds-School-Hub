@@ -30,6 +30,7 @@ export interface AuthUser {
   permissions: string[];
   token: string;
   mustChangePassword?: boolean;
+  selectedAcademicYearId?: string | null;
 }
 
 async function request<T>(
@@ -102,6 +103,11 @@ export const api = {
     register: (data: { email: string; password: string; fullName: string; roles?: string[] }) =>
       post<AuthUser & { token: string }>("/auth/register", data),
     changePassword: (password: string) => post<void>("/auth/change-password", { password }),
+    // Persists the app-wide year switcher (dashboard + header) against the logged-in
+    // account, so the choice follows them across devices/logins. Pass undefined to clear
+    // the saved preference (falls back to the current academic year).
+    setSelectedYear: (academicYearId: string | undefined) =>
+      put<void>("/auth/me/selected-year", { academicYearId: academicYearId || undefined }),
   },
 
   dashboard: {
