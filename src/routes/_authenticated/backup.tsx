@@ -139,7 +139,7 @@ function BackupPage() {
         title="System backup"
         description="Back up and restore everything — database and uploaded files"
       />
-      <div className="p-6 max-w-3xl space-y-6">
+      <div className="p-6 max-w-4xl mx-auto space-y-6">
         <Card>
           <CardHeader>
             <CardTitle className="font-display text-xl flex items-center gap-2">

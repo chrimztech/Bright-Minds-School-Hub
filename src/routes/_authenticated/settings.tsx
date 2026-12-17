@@ -68,38 +68,42 @@ function Settings() {
   return (
     <>
       <PageHeader title="School settings" />
-      <div className="p-6 max-w-3xl">
+      <div className="p-6 max-w-5xl mx-auto">
         <Card>
           <CardContent className="p-6 space-y-3">
-            <div>
-              <Label>School name</Label>
-              <Input value={f.name ?? ""} onChange={(e) => setF({ ...f, name: e.target.value })} />
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label>School name</Label>
+                <Input value={f.name ?? ""} onChange={(e) => setF({ ...f, name: e.target.value })} />
+              </div>
+              <div>
+                <Label>Motto</Label>
+                <Input
+                  value={f.motto ?? ""}
+                  onChange={(e) => setF({ ...f, motto: e.target.value })}
+                />
+              </div>
             </div>
-            <div>
-              <Label>Motto</Label>
-              <Input
-                value={f.motto ?? ""}
-                onChange={(e) => setF({ ...f, motto: e.target.value })}
-              />
-            </div>
-            <div>
-              <Label>Logo</Label>
-              <ImageUploadField
-                value={f.logoUrl ?? ""}
-                onChange={(url) => setF({ ...f, logoUrl: url })}
-                placeholder="https://…/logo.png"
-              />
-            </div>
-            <div>
-              <Label>Dashboard banner photo (optional)</Label>
-              <ImageUploadField
-                value={f.bannerUrl ?? ""}
-                onChange={(url) => setF({ ...f, bannerUrl: url })}
-                placeholder="https://…/school-photo.jpg"
-              />
-              <p className="text-xs text-muted-foreground mt-1">
-                Shown on everyone's dashboard landing page when set.
-              </p>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label>Logo</Label>
+                <ImageUploadField
+                  value={f.logoUrl ?? ""}
+                  onChange={(url) => setF({ ...f, logoUrl: url })}
+                  placeholder="https://…/logo.png"
+                />
+              </div>
+              <div>
+                <Label>Dashboard banner photo (optional)</Label>
+                <ImageUploadField
+                  value={f.bannerUrl ?? ""}
+                  onChange={(url) => setF({ ...f, bannerUrl: url })}
+                  placeholder="https://…/school-photo.jpg"
+                />
+                <p className="text-xs text-muted-foreground mt-1">
+                  Shown on everyone's dashboard landing page when set.
+                </p>
+              </div>
             </div>
             <div className="grid grid-cols-3 gap-3">
               <div>
