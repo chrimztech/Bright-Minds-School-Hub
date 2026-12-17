@@ -379,12 +379,12 @@ function Sales() {
   const { permissions } = useAuth();
   const canManage = hasPermission(permissions, "canteen:manage");
   const [open, setOpen] = useState(false);
-  const { selectedYearId: yearId, selectedYear } = useAcademicYear();
-  const { data = [] } = useQuery({ queryKey: ["canteen-sales"], queryFn: () => api.canteen.sales.list() });
-  const filtered = selectedYear
-    ? data.filter((s: any) => s.servedOn >= selectedYear.startDate && s.servedOn <= selectedYear.endDate)
-    : data;
-  const { pageItems: pagedSales, page, setPage, totalPages, pageSize, total } = usePagination(filtered, 25, yearId);
+  const { selectedYearId: yearId } = useAcademicYear();
+  const { data = [] } = useQuery({
+    queryKey: ["canteen-sales", yearId],
+    queryFn: () => api.canteen.sales.list(undefined, yearId || undefined),
+  });
+  const { pageItems: pagedSales, page, setPage, totalPages, pageSize, total } = usePagination(data, 25, yearId);
   // Only feed the Record-sale dialog, which never renders without canteen:manage.
   const { data: items = [] } = useQuery({ queryKey: ["canteen-menu-avail"], enabled: canManage, queryFn: () => api.canteen.menu.list() });
   const { data: pupils = [] } = useQuery({ queryKey: ["pupils-mini"], enabled: canManage, queryFn: () => api.pupils.all() });
@@ -468,7 +468,7 @@ function Sales() {
       <div className="rounded-lg border bg-card"><Table>
         <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Item</TableHead><TableHead>Pupil</TableHead><TableHead>Class</TableHead><TableHead>Qty</TableHead><TableHead>Method</TableHead><TableHead className="text-right">Total</TableHead><TableHead></TableHead></TableRow></TableHeader>
         <TableBody>
-          {filtered.length === 0 ? <TableRow><TableCell colSpan={8}><EmptyState /></TableCell></TableRow> : pagedSales.map((r: any) => (
+          {data.length === 0 ? <TableRow><TableCell colSpan={8}><EmptyState /></TableCell></TableRow> : pagedSales.map((r: any) => (
             <TableRow key={r.id}>
               <TableCell>{r.servedOn}</TableCell>
               <TableCell>{r.itemName}</TableCell>

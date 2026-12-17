@@ -105,26 +105,27 @@ function AccountsPage() {
 }
 
 function Summary() {
+  const { selectedYearId: yearId, selectedYear } = useAcademicYear();
   const { data: expenses = [] } = useQuery({
-    queryKey: ["expenses"],
-    queryFn: () => api.accounts.expenses.list(),
+    queryKey: ["expenses", yearId],
+    queryFn: () => api.accounts.expenses.list(selectedYear?.startDate, selectedYear?.endDate),
   });
   const { data: payments = [] } = useQuery({
-    queryKey: ["payments"],
-    queryFn: () => api.fees.payments.list(),
+    queryKey: ["payments", yearId],
+    queryFn: () => api.fees.payments.list({ academicYearId: yearId || undefined }),
   });
   // Canteen sales are recorded as their own point-of-sale entity (not a Payment against an
   // invoice), so they're pulled in separately here — otherwise food income never counted
   // toward the total at all.
   const { data: canteenSales = [] } = useQuery({
-    queryKey: ["canteen-sales-accounts"],
-    queryFn: () => api.canteen.sales.list(),
+    queryKey: ["canteen-sales-accounts", yearId],
+    queryFn: () => api.canteen.sales.list(undefined, yearId || undefined),
   });
   // Admission registration fees are income the moment they're collected, independent of
   // whether the applicant is ever enrolled as a pupil — also pulled in separately.
   const { data: admissions = [] } = useQuery({
-    queryKey: ["admissions-accounts"],
-    queryFn: () => api.admissions.list(),
+    queryKey: ["admissions-accounts", yearId],
+    queryFn: () => api.admissions.list(undefined, yearId || undefined),
   });
   const expense = expenses.reduce((a, r) => a + Number(r.amount), 0);
   // Only CONFIRMED payments are actual received income — a parent's self-submitted
@@ -565,17 +566,17 @@ function Income() {
   });
   // Canteen sales are their own point-of-sale entity, not a Payment against an invoice, so
   // they never showed up here before — pulled in and normalized alongside fee payments so
-  // "Food" income is actually visible and counted. They have no term, so they're only shown
-  // when no term/year filter narrows the view to something they can't answer.
+  // "Food" income is actually visible and counted. They have no term, so a term filter still
+  // can't narrow them, but a year filter now does (server-scoped by servedOn).
   const { data: canteenSales = [] } = useQuery({
-    queryKey: ["canteen-sales-income"],
-    queryFn: () => api.canteen.sales.list(),
+    queryKey: ["canteen-sales-income", academicYearId],
+    queryFn: () => api.canteen.sales.list(undefined, academicYearId || undefined),
   });
   // Registration fees are collected at application stage, before there's necessarily a pupil
   // or class to attach to — counted the moment they're recorded, not deferred to enrollment.
   const { data: admissions = [] } = useQuery({
-    queryKey: ["admissions-income"],
-    queryFn: () => api.admissions.list(),
+    queryKey: ["admissions-income", academicYearId],
+    queryFn: () => api.admissions.list(undefined, academicYearId || undefined),
   });
 
   type IncomeRow = {
@@ -600,45 +601,45 @@ function Income() {
       method: p.method,
       amount: Number(p.amount),
     }));
-  const canteenRows: IncomeRow[] =
-    !termId && !academicYearId
-      ? canteenSales
-          .filter(
-            (s) =>
-              (!classId || s.pupil?.schoolClass?.id === classId) &&
-              (!pupilId || s.pupilId === pupilId || s.pupil?.id === pupilId),
-          )
-          .map((s) => ({
-            id: s.id,
-            paidOn: s.servedOn,
-            pupilName: s.pupil?.fullName ?? "Walk-in",
-            classId: s.pupil?.schoolClass?.id,
-            className: s.pupil?.schoolClass?.name,
-            category: "FOOD",
-            method: s.paymentMethod ?? "cash",
-            amount: Number(s.total),
-          }))
-      : [];
-  const admissionRows: IncomeRow[] =
-    !termId && !academicYearId
-      ? admissions
-          .filter((a) => Number(a.regFeePaid ?? 0) > 0)
-          .filter(
-            (a) =>
-              (!classId || a.pupil?.schoolClass?.id === classId) &&
-              (!pupilId || a.pupil?.id === pupilId),
-          )
-          .map((a) => ({
-            id: a.id,
-            paidOn: a.regFeePaidOn ?? a.interviewDate ?? "—",
-            pupilName: a.fullName + (a.pupil ? "" : " (applicant)"),
-            classId: a.pupil?.schoolClass?.id,
-            className: a.pupil?.schoolClass?.name ?? a.targetClass?.name,
-            category: "REGISTRATION",
-            method: a.regFeePaymentMethod ?? "cash",
-            amount: Number(a.regFeePaid),
-          }))
-      : [];
+  // Canteen sales and admission registration fees have no term, so a term filter (unlike a
+  // year filter, which the queries above already apply server-side) still can't narrow them.
+  const canteenRows: IncomeRow[] = !termId
+    ? canteenSales
+        .filter(
+          (s) =>
+            (!classId || s.pupil?.schoolClass?.id === classId) &&
+            (!pupilId || s.pupilId === pupilId || s.pupil?.id === pupilId),
+        )
+        .map((s) => ({
+          id: s.id,
+          paidOn: s.servedOn,
+          pupilName: s.pupil?.fullName ?? "Walk-in",
+          classId: s.pupil?.schoolClass?.id,
+          className: s.pupil?.schoolClass?.name,
+          category: "FOOD",
+          method: s.paymentMethod ?? "cash",
+          amount: Number(s.total),
+        }))
+    : [];
+  const admissionRows: IncomeRow[] = !termId
+    ? admissions
+        .filter((a) => Number(a.regFeePaid ?? 0) > 0)
+        .filter(
+          (a) =>
+            (!classId || a.pupil?.schoolClass?.id === classId) &&
+            (!pupilId || a.pupil?.id === pupilId),
+        )
+        .map((a) => ({
+          id: a.id,
+          paidOn: a.regFeePaidOn ?? a.interviewDate ?? "—",
+          pupilName: a.fullName + (a.pupil ? "" : " (applicant)"),
+          classId: a.pupil?.schoolClass?.id,
+          className: a.pupil?.schoolClass?.name ?? a.targetClass?.name,
+          category: "REGISTRATION",
+          method: a.regFeePaymentMethod ?? "cash",
+          amount: Number(a.regFeePaid),
+        }))
+    : [];
   const confirmed = [...feeRows, ...canteenRows, ...admissionRows].sort((a, b) =>
     b.paidOn.localeCompare(a.paidOn),
   );

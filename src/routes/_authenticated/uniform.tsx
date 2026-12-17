@@ -305,17 +305,11 @@ function Sales() {
   const { permissions } = useAuth();
   const canManage = hasPermission(permissions, "uniform:manage");
   const [open, setOpen] = useState(false);
-  const { selectedYearId: yearId, selectedYear } = useAcademicYear();
+  const { selectedYearId: yearId } = useAcademicYear();
   const { data = [] } = useQuery({
-    queryKey: ["uniform-sales"],
-    queryFn: () => api.uniform.sales.list(),
+    queryKey: ["uniform-sales", yearId],
+    queryFn: () => api.uniform.sales.list(yearId || undefined),
   });
-  const filtered = selectedYear
-    ? data.filter((inv) => {
-        const d = inv.createdAt?.slice(0, 10);
-        return d && d >= selectedYear.startDate && d <= selectedYear.endDate;
-      })
-    : data;
   const {
     pageItems: pagedSales,
     page,
@@ -323,7 +317,7 @@ function Sales() {
     totalPages,
     pageSize,
     total,
-  } = usePagination(filtered, 25, yearId);
+  } = usePagination(data, 25, yearId);
   // Only feeds the Sell dialog, which never renders without uniform:manage.
   const { data: items = [] } = useQuery({
     queryKey: ["uniform-items-avail"],
@@ -454,7 +448,7 @@ function Sales() {
 
       <Card>
         <CardContent className="p-0">
-          {filtered.length === 0 ? (
+          {data.length === 0 ? (
             <EmptyState message="No uniform sales recorded yet." />
           ) : (
             <>

@@ -15,6 +15,7 @@ import { Plus, MapPin, Trash2, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/EmptyState";
 import { useAuth, hasAny, ADMIN_ROLES } from "@/lib/auth";
+import { useAcademicYear } from "@/lib/academicYear";
 
 export const Route = createFileRoute("/_authenticated/calendar")({
   head: () => ({ meta: [{ title: "School calendar" }] }),
@@ -27,7 +28,11 @@ function CalendarPage() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<any | null>(null);
-  const { data: rawEvents = [] } = useQuery({ queryKey: ["events"], queryFn: () => api.events.list() });
+  const { selectedYearId: yearFilter } = useAcademicYear();
+  const { data: rawEvents = [] } = useQuery({
+    queryKey: ["events", yearFilter],
+    queryFn: () => api.events.list(yearFilter || undefined),
+  });
   const data = useMemo(
     () => [...rawEvents].sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime()),
     [rawEvents],

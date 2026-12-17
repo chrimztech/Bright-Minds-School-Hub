@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { EmptyState } from "@/components/EmptyState";
 import { money } from "@/lib/format";
 import { useAuth, hasPermission } from "@/lib/auth";
+import { useAcademicYear } from "@/lib/academicYear";
 import { usePagination } from "@/hooks/use-pagination";
 import { PaginationBar } from "@/components/PaginationBar";
 
@@ -35,7 +36,11 @@ function AdmissionsPage() {
   const [editing, setEditing] = useState<any | null>(null);
   // Only feeds the New-application dialog, which never renders without admissions:manage.
   const { data: classes = [] } = useQuery({ queryKey: ["classes-min"], enabled: canManage, queryFn: () => api.classes.list() });
-  const { data = [] } = useQuery({ queryKey: ["admissions"], queryFn: () => api.admissions.list() });
+  const { selectedYearId: yearFilter } = useAcademicYear();
+  const { data = [] } = useQuery({
+    queryKey: ["admissions", yearFilter],
+    queryFn: () => api.admissions.list(undefined, yearFilter || undefined),
+  });
   const { pageItems: pagedAdmissions, page, setPage, totalPages, pageSize, total } = usePagination(data, 25);
   const create = useMutation({
     mutationFn: (f: any) => api.admissions.create(f),

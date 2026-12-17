@@ -253,7 +253,7 @@ export const api = {
   },
 
   announcements: {
-    list: () => get<Announcement[]>("/announcements"),
+    list: (academicYearId?: string) => get<Announcement[]>("/announcements", { academicYearId }),
     create: (data: { title: string; body: string; audience?: string }) =>
       post<Announcement>("/announcements", data),
     update: (id: string, data: Partial<Announcement>) =>
@@ -262,7 +262,7 @@ export const api = {
   },
 
   events: {
-    list: () => get<CalendarEvent[]>("/events"),
+    list: (academicYearId?: string) => get<CalendarEvent[]>("/events", { academicYearId }),
     create: (data: Partial<CalendarEvent>) => post<CalendarEvent>("/events", data),
     update: (id: string, data: Partial<CalendarEvent>) => put<CalendarEvent>(`/events/${id}`, data),
     delete: (id: string) => del(`/events/${id}`),
@@ -276,7 +276,8 @@ export const api = {
   },
 
   admissions: {
-    list: (status?: string) => get<Admission[]>("/admissions", { status }),
+    list: (status?: string, academicYearId?: string) =>
+      get<Admission[]>("/admissions", { status, academicYearId }),
     get: (id: string) => get<Admission>(`/admissions/${id}`),
     create: (data: Partial<Admission>) => post<Admission>("/admissions", data),
     update: (id: string, data: Partial<Admission>) => put<Admission>(`/admissions/${id}`, data),
@@ -425,7 +426,8 @@ export const api = {
       delete: (id: string) => del(`/canteen/plans/${id}`),
     },
     sales: {
-      list: (date?: string) => get<CanteenSale[]>("/canteen/sales", { date }),
+      list: (date?: string, academicYearId?: string) =>
+        get<CanteenSale[]>("/canteen/sales", { date, academicYearId }),
       create: (data: Partial<CanteenSale>) => post<CanteenSale>("/canteen/sales", data),
       delete: (id: string) => del(`/canteen/sales/${id}`),
     },
@@ -451,7 +453,7 @@ export const api = {
       delete: (id: string) => del(`/uniform/items/${id}`),
     },
     sales: {
-      list: () => get<Invoice[]>("/uniform/sales"),
+      list: (academicYearId?: string) => get<Invoice[]>("/uniform/sales", { academicYearId }),
       create: (data: {
         pupilId: string;
         itemId: string;

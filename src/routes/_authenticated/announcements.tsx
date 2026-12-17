@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Plus, Trash2, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth, hasAny, ADMIN_ROLES } from "@/lib/auth";
+import { useAcademicYear } from "@/lib/academicYear";
 import { usePagination } from "@/hooks/use-pagination";
 import { PaginationBar } from "@/components/PaginationBar";
 
@@ -39,7 +40,11 @@ function Announcements() {
   const [editing, setEditing] = useState<any | null>(null);
   const [f, setF] = useState({ title: "", body: "", audience: "all" });
   const [ef, setEf] = useState({ title: "", body: "", audience: "all" });
-  const { data = [] } = useQuery({ queryKey: ["ann"], queryFn: () => api.announcements.list() });
+  const { selectedYearId: yearFilter } = useAcademicYear();
+  const { data = [] } = useQuery({
+    queryKey: ["ann", yearFilter],
+    queryFn: () => api.announcements.list(yearFilter || undefined),
+  });
   const { pageItems: pagedAnn, page, setPage, totalPages, pageSize, total } = usePagination(data, 10);
   const create = useMutation({
     mutationFn: () => api.announcements.create(f),
