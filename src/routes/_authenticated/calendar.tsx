@@ -32,6 +32,23 @@ function CalendarPage() {
     () => [...rawEvents].sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime()),
     [rawEvents],
   );
+  // Grouped by month so the list reads as a sequence rather than an unordered grid — each
+  // group keeps chronological order, and a past event is visually de-emphasized rather than
+  // removed, so the page still works as a record of what already happened this year.
+  const today = useMemo(() => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    return d;
+  }, []);
+  const groups = useMemo(() => {
+    const map = new Map<string, typeof data>();
+    for (const e of data) {
+      const key = new Date(e.startsAt).toLocaleDateString(undefined, { month: "long", year: "numeric" });
+      if (!map.has(key)) map.set(key, []);
+      map.get(key)!.push(e);
+    }
+    return Array.from(map.entries());
+  }, [data]);
   const create = useMutation({
     mutationFn: (f: any) => api.events.create(f),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["events"] }); toast.success("Event added"); setOpen(false); },
@@ -58,28 +75,58 @@ function CalendarPage() {
             </Dialog>
           ) : undefined
         } />
-      <div className="p-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {data.length === 0 && <div className="col-span-full"><EmptyState message="No events scheduled yet." /></div>}
-        {data.map((e) => (
-          <Card key={e.id}>
-            <CardContent className="p-4 space-y-2">
-              <div className="flex items-start justify-between gap-2">
-                <h3 className="font-semibold">{e.title}</h3>
-                <div className="flex items-center gap-1">
-                  <Badge variant="secondary">{e.audience}</Badge>
-                  {canManage && (
-                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setEditing(e)}><Pencil className="h-3.5 w-3.5" /></Button>
-                  )}
-                  {canManage && (
-                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { if (confirm(`Delete ${e.title}?`)) remove.mutate(e.id); }}><Trash2 className="h-3.5 w-3.5 text-destructive" /></Button>
-                  )}
-                </div>
-              </div>
-              <p className="text-xs text-muted-foreground">{new Date(e.startsAt).toLocaleString()}{e.endsAt ? ` → ${new Date(e.endsAt).toLocaleString()}` : ""}</p>
-              {e.location && <p className="text-xs flex items-center gap-1"><MapPin className="h-3 w-3" />{e.location}</p>}
-              {e.description && <p className="text-sm">{e.description}</p>}
-            </CardContent>
-          </Card>
+      <div className="p-6 max-w-3xl mx-auto space-y-8">
+        {data.length === 0 && <EmptyState message="No events scheduled yet." />}
+        {groups.map(([month, events]) => (
+          <div key={month}>
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
+              {month}
+            </h2>
+            <div className="space-y-3">
+              {events.map((e) => {
+                const start = new Date(e.startsAt);
+                const isPast = start < today;
+                return (
+                  <Card key={e.id} className={isPast ? "opacity-60" : undefined}>
+                    <CardContent className="p-4 flex gap-4">
+                      <div className="flex flex-col items-center justify-center rounded-lg border bg-muted/50 w-14 h-14 shrink-0">
+                        <span className="text-[10px] font-medium uppercase text-muted-foreground">
+                          {start.toLocaleDateString(undefined, { month: "short" })}
+                        </span>
+                        <span className="text-lg font-bold leading-none">{start.getDate()}</span>
+                      </div>
+                      <div className="flex-1 min-w-0 space-y-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <h3 className="font-semibold truncate">{e.title}</h3>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <Badge variant="secondary">{e.audience}</Badge>
+                            {canManage && (
+                              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setEditing(e)}><Pencil className="h-3.5 w-3.5" /></Button>
+                            )}
+                            {canManage && (
+                              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { if (confirm(`Delete ${e.title}?`)) remove.mutate(e.id); }}><Trash2 className="h-3.5 w-3.5 text-destructive" /></Button>
+                            )}
+                          </div>
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          {start.toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}
+                          {e.endsAt
+                            ? ` → ${new Date(e.endsAt).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}`
+                            : ""}
+                        </p>
+                        {e.location && (
+                          <p className="text-xs flex items-center gap-1 text-muted-foreground">
+                            <MapPin className="h-3 w-3" />{e.location}
+                          </p>
+                        )}
+                        {e.description && <p className="text-sm">{e.description}</p>}
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          </div>
         ))}
       </div>
       {editing && (
