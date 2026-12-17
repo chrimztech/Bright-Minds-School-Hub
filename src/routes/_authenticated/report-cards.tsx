@@ -549,7 +549,7 @@ function ReportCardTab({
 
       {/* Teacher & head teacher remarks */}
       {ready && !isParentOnly && (
-        <div className="max-w-3xl grid sm:grid-cols-2 gap-4 items-end">
+        <div className="max-w-3xl mx-auto grid sm:grid-cols-2 gap-4 items-end">
           <div>
             <Label className="text-xs text-muted-foreground">
               Class teacher's remarks (printed on report card)
@@ -598,7 +598,7 @@ function ReportCardTab({
 
       {/* Preview card */}
       {ready && (
-        <Card className="max-w-3xl">
+        <Card className="max-w-3xl mx-auto">
           <CardHeader className="border-b pb-4">
             <div className="flex items-center gap-4">
               <img src="/logo.png" alt="" className="h-14 w-14 object-contain" />
