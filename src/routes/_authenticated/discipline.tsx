@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/EmptyState";
 import { useAuth, hasPermission } from "@/lib/auth";
@@ -30,6 +30,7 @@ function DisciplinePage() {
   const { permissions } = useAuth();
   const canManage = hasPermission(permissions, "discipline:manage");
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<any | null>(null);
   // Only needed for the New-record dialog's pupil picker, which never renders without
   // discipline:manage — fetching it unconditionally 403'd (and console-errored) for every
   // view-only user on every page load, even though the dialog was already correctly hidden.
@@ -44,6 +45,11 @@ function DisciplinePage() {
   const remove = useMutation({
     mutationFn: (id: string) => api.discipline.delete(id),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["discipline"] }); toast.success("Deleted"); },
+    onError: (e: any) => toast.error(e.message),
+  });
+  const update = useMutation({
+    mutationFn: ({ id, data }: any) => api.discipline.update(id, data),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["discipline"] }); toast.success("Record updated"); setEditing(null); },
     onError: (e: any) => toast.error(e.message),
   });
   return (
@@ -67,21 +73,36 @@ function DisciplinePage() {
               <TableCell><Badge variant={d.kind === "REWARD" || d.kind === "MERIT" ? "default" : d.kind === "DEMERIT" || d.kind === "INCIDENT" ? "destructive" : "secondary"}>{d.kind.toLowerCase()}</Badge></TableCell>
               <TableCell className="max-w-[260px] truncate">{d.description}</TableCell>
               <TableCell className="max-w-[200px] truncate">{d.actionTaken ?? "—"}</TableCell>
-              <TableCell className="text-right">{canManage && <Button variant="ghost" size="icon" onClick={() => { if (confirm("Delete this record?")) remove.mutate(d.id); }}><Trash2 className="h-4 w-4 text-destructive" /></Button>}</TableCell>
+              <TableCell className="text-right whitespace-nowrap">
+                {canManage && <Button variant="ghost" size="icon" onClick={() => setEditing(d)}><Pencil className="h-4 w-4" /></Button>}
+                {canManage && <Button variant="ghost" size="icon" onClick={() => { if (confirm("Delete this record?")) remove.mutate(d.id); }}><Trash2 className="h-4 w-4 text-destructive" /></Button>}
+              </TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table></div>
       <PaginationBar page={page} totalPages={totalPages} total={total} pageSize={pageSize} onPageChange={setPage} />
       </div>
+      {editing && (
+        <Dialog open onOpenChange={(o) => !o && setEditing(null)}>
+          <DiscForm pupils={pupils} initial={editing} onSubmit={(f: any) => update.mutate({ id: editing.id, data: f })} />
+        </Dialog>
+      )}
     </>
   );
 }
 
-function DiscForm({ pupils, onSubmit }: any) {
-  const [f, setF] = useState({ pupilId: "", kind: "INCIDENT", occurredOn: new Date().toISOString().slice(0, 10), description: "", actionTaken: "", points: 0 });
+function DiscForm({ pupils, onSubmit, initial }: any) {
+  const [f, setF] = useState({
+    pupilId: initial?.pupil?.id ?? "",
+    kind: initial?.kind ?? "INCIDENT",
+    occurredOn: initial?.occurredOn ?? new Date().toISOString().slice(0, 10),
+    description: initial?.description ?? "",
+    actionTaken: initial?.actionTaken ?? "",
+    points: initial?.points ?? 0,
+  });
   return (
-    <DialogContent><DialogHeader><DialogTitle>New record</DialogTitle></DialogHeader>
+    <DialogContent><DialogHeader><DialogTitle>{initial ? "Edit record" : "New record"}</DialogTitle></DialogHeader>
       <div className="space-y-3">
         <div><Label>Pupil</Label>
           <Select value={f.pupilId} onValueChange={(v) => setF({ ...f, pupilId: v })}>

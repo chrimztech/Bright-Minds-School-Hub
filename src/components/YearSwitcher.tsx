@@ -39,7 +39,7 @@ export function YearSwitcher({ variant = "compact" }: { variant?: "compact" | "f
             Viewing year
           </p>
           <p className="text-xs text-muted-foreground/80 mt-0.5">
-            Changes what every page shows across the whole workspace.
+            Changes what year-scoped pages show (pupils, classes, fees, accounts and more) — most other pages are unaffected.
           </p>
         </div>
         {select}

@@ -168,6 +168,12 @@ function pivotRowsFor(marksForPupil: Mark[]): SubjectPivotRow[] {
       (c): c is AssessmentCell => c != null,
     );
     const average = present.length ? present.reduce((s, c) => s + c.pct, 0) / present.length : null;
+    // Prefer whatever the subject teacher actually typed, most recent assessment first (End of
+    // Term > Mid Term > Test 2 > Test 1) — that's the real narrative. Only fall back to the bare
+    // grade label when none of this term's assessments got a typed comment at all.
+    const typedComment = [byType.END_OF_TERM, byType.MID_TERM, byType.TEST_2, byType.TEST_1]
+      .map((m) => m?.comment?.trim())
+      .find((c) => !!c);
     return {
       subjectId,
       subjectName: name,
@@ -176,9 +182,7 @@ function pivotRowsFor(marksForPupil: Mark[]): SubjectPivotRow[] {
       midTerm,
       endOfTerm,
       average,
-      // Follows the subject's average, not any single assessment's typed comment, so the
-      // comment always agrees with the grade printed next to it.
-      comment: average != null ? gradeFor(average).label : undefined,
+      comment: typedComment ?? (average != null ? gradeFor(average).label : undefined),
     };
   });
   rows.sort((a, b) => a.subjectName.localeCompare(b.subjectName));

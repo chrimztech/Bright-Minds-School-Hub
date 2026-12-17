@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogT
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Trash2, Wallet } from "lucide-react";
+import { Plus, Trash2, Wallet, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/EmptyState";
 import { money } from "@/lib/format";
@@ -32,6 +32,7 @@ function AdmissionsPage() {
   const canManage = hasPermission(permissions, "admissions:manage");
   const [open, setOpen] = useState(false);
   const [feeFor, setFeeFor] = useState<any | null>(null);
+  const [editing, setEditing] = useState<any | null>(null);
   // Only feeds the New-application dialog, which never renders without admissions:manage.
   const { data: classes = [] } = useQuery({ queryKey: ["classes-min"], enabled: canManage, queryFn: () => api.classes.list() });
   const { data = [] } = useQuery({ queryKey: ["admissions"], queryFn: () => api.admissions.list() });
@@ -56,6 +57,11 @@ function AdmissionsPage() {
   const remove = useMutation({
     mutationFn: (id: string) => api.admissions.delete(id),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["admissions"] }); toast.success("Deleted"); },
+    onError: (e: any) => toast.error(e.message),
+  });
+  const update = useMutation({
+    mutationFn: ({ id, data }: any) => api.admissions.update(id, data),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["admissions"] }); toast.success("Application updated"); setEditing(null); },
     onError: (e: any) => toast.error(e.message),
   });
 
@@ -103,6 +109,7 @@ function AdmissionsPage() {
                     <TableCell className="flex items-center gap-2">
                       {canManage && a.status === "ADMITTED" && !a.pupil && <Button size="sm" variant="secondary" onClick={() => enrol.mutate(a.id)} disabled={enrol.isPending}>Enrol</Button>}
                       {a.pupil && <Badge>Enrolled</Badge>}
+                      {canManage && <Button variant="ghost" size="icon" onClick={() => setEditing(a)}><Pencil className="h-4 w-4" /></Button>}
                       {canManage && <Button variant="ghost" size="icon" onClick={() => { if (confirm(`Delete application ${a.applicationNo}?`)) remove.mutate(a.id); }}><Trash2 className="h-4 w-4 text-destructive" /></Button>}
                     </TableCell>
                   </TableRow>
@@ -115,6 +122,11 @@ function AdmissionsPage() {
       {feeFor && (
         <Dialog open onOpenChange={(o) => !o && setFeeFor(null)}>
           <RegFeeDialog admission={feeFor} onClose={() => setFeeFor(null)} />
+        </Dialog>
+      )}
+      {editing && (
+        <Dialog open onOpenChange={(o) => !o && setEditing(null)}>
+          <ApplicationForm classes={classes} initial={editing} onSubmit={(f: any) => update.mutate({ id: editing.id, data: f })} />
         </Dialog>
       )}
     </>
@@ -150,11 +162,21 @@ function RegFeeDialog({ admission, onClose }: { admission: any; onClose: () => v
   );
 }
 
-function ApplicationForm({ classes, onSubmit }: any) {
-  const [f, setF] = useState({ fullName: "", gender: "", dob: "", previousSchool: "", parentName: "", parentPhone: "", parentEmail: "", targetClassId: "", notes: "" });
+function ApplicationForm({ classes, onSubmit, initial }: any) {
+  const [f, setF] = useState({
+    fullName: initial?.fullName ?? "",
+    gender: initial?.gender ?? "",
+    dob: initial?.dob ?? "",
+    previousSchool: initial?.previousSchool ?? "",
+    parentName: initial?.parentName ?? "",
+    parentPhone: initial?.parentPhone ?? "",
+    parentEmail: initial?.parentEmail ?? "",
+    targetClassId: initial?.targetClass?.id ?? "",
+    notes: initial?.notes ?? "",
+  });
   return (
     <DialogContent className="max-w-lg">
-      <DialogHeader><DialogTitle>New application</DialogTitle></DialogHeader>
+      <DialogHeader><DialogTitle>{initial ? "Edit application" : "New application"}</DialogTitle></DialogHeader>
       <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
         <div><Label>Full name</Label><Input value={f.fullName} onChange={(e) => setF({ ...f, fullName: e.target.value })} /></div>
         <div className="grid grid-cols-2 gap-3">

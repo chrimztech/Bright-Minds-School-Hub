@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Plus, MapPin, Trash2 } from "lucide-react";
+import { Plus, MapPin, Trash2, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/EmptyState";
 import { useAuth, hasAny, ADMIN_ROLES } from "@/lib/auth";
@@ -26,6 +26,7 @@ function CalendarPage() {
   const canManage = hasAny(roles, ADMIN_ROLES);
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<any | null>(null);
   const { data: rawEvents = [] } = useQuery({ queryKey: ["events"], queryFn: () => api.events.list() });
   const data = useMemo(
     () => [...rawEvents].sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime()),
@@ -34,6 +35,11 @@ function CalendarPage() {
   const create = useMutation({
     mutationFn: (f: any) => api.events.create(f),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["events"] }); toast.success("Event added"); setOpen(false); },
+    onError: (e: any) => toast.error(e.message),
+  });
+  const update = useMutation({
+    mutationFn: ({ id, data }: any) => api.events.update(id, data),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["events"] }); toast.success("Event updated"); setEditing(null); },
     onError: (e: any) => toast.error(e.message),
   });
   const remove = useMutation({
@@ -62,6 +68,9 @@ function CalendarPage() {
                 <div className="flex items-center gap-1">
                   <Badge variant="secondary">{e.audience}</Badge>
                   {canManage && (
+                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setEditing(e)}><Pencil className="h-3.5 w-3.5" /></Button>
+                  )}
+                  {canManage && (
                     <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { if (confirm(`Delete ${e.title}?`)) remove.mutate(e.id); }}><Trash2 className="h-3.5 w-3.5 text-destructive" /></Button>
                   )}
                 </div>
@@ -73,15 +82,39 @@ function CalendarPage() {
           </Card>
         ))}
       </div>
+      {editing && (
+        <Dialog open onOpenChange={(o) => !o && setEditing(null)}>
+          <EventForm initial={editing} onSubmit={(f: any) => update.mutate({ id: editing.id, data: f })} />
+        </Dialog>
+      )}
     </>
   );
 }
 
-function EventForm({ onSubmit }: any) {
-  const [f, setF] = useState({ title: "", description: "", startsAt: "", endsAt: "", location: "", audience: "all" });
+// datetime-local inputs need a bare local "YYYY-MM-DDTHH:mm" with no zone/offset; the backend
+// returns a zone-bearing ISO instant, so this strips the offset back out for editing.
+function toLocalInput(iso?: string) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function EventForm({ onSubmit, initial }: any) {
+  const [f, setF] = useState({
+    title: initial?.title ?? "",
+    description: initial?.description ?? "",
+    startsAt: toLocalInput(initial?.startsAt),
+    endsAt: toLocalInput(initial?.endsAt),
+    location: initial?.location ?? "",
+    // The backend returns this canonically upper-cased (e.g. "ALL") regardless of the case
+    // it was created with, but the select's options are lower-case — lower-case it here so
+    // the edit dialog actually shows the pupil's current audience instead of a blank field.
+    audience: (initial?.audience ?? "all").toLowerCase(),
+  });
   return (
     <DialogContent>
-      <DialogHeader><DialogTitle>New event</DialogTitle></DialogHeader>
+      <DialogHeader><DialogTitle>{initial ? "Edit event" : "New event"}</DialogTitle></DialogHeader>
       <div className="space-y-3">
         <div><Label>Title</Label><Input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></div>
         <div className="grid grid-cols-2 gap-3">

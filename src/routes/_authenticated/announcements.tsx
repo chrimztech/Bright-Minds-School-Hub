@@ -83,7 +83,7 @@ function Announcements() {
           </Dialog>
         ) : undefined
       } />
-      <div className="p-6 space-y-3 max-w-3xl">
+      <div className="p-6 space-y-3">
         {data.length === 0 ? <p className="text-muted-foreground">No announcements yet.</p>
           : pagedAnn.map((a) => (
             <Card key={a.id}>

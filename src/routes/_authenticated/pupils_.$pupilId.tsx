@@ -30,6 +30,7 @@ import {
   MapPin,
   Stethoscope,
   AlertTriangle,
+  ArrowRight,
 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/pupils_/$pupilId")({
@@ -67,6 +68,10 @@ function PupilDetail() {
   const { data: discipline = [] } = useQuery({
     queryKey: ["pupil-discipline", pupilId],
     queryFn: () => api.discipline.list(pupilId),
+  });
+  const { data: promotions = [] } = useQuery({
+    queryKey: ["pupil-promotions", pupilId],
+    queryFn: () => api.promotions.history(pupilId),
   });
 
   if (isLoading) return <div className="p-6 text-muted-foreground">Loading…</div>;
@@ -151,6 +156,7 @@ function PupilDetail() {
             <TabsTrigger value="attendance">Attendance</TabsTrigger>
             <TabsTrigger value="health">Health</TabsTrigger>
             <TabsTrigger value="discipline">Discipline</TabsTrigger>
+            <TabsTrigger value="promotions">Promotion history</TabsTrigger>
           </TabsList>
 
           <TabsContent value="overview">
@@ -376,6 +382,41 @@ function PupilDetail() {
                           <TableCell className="text-muted-foreground">
                             {d.actionTaken ?? "—"}
                           </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="promotions">
+            <Card className="mt-3">
+              <CardContent className="pt-5">
+                {promotions.length === 0 ? (
+                  <EmptyState message="No promotions recorded yet." />
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Date</TableHead>
+                        <TableHead>From</TableHead>
+                        <TableHead></TableHead>
+                        <TableHead>To</TableHead>
+                        <TableHead>Academic year</TableHead>
+                        <TableHead>Notes</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {promotions.map((rec) => (
+                        <TableRow key={rec.id}>
+                          <TableCell>{rec.promotedOn}</TableCell>
+                          <TableCell>{rec.fromClassName}</TableCell>
+                          <TableCell><ArrowRight className="h-4 w-4 text-muted-foreground" /></TableCell>
+                          <TableCell className="font-medium">{rec.toClassName}</TableCell>
+                          <TableCell>{rec.academicYearName ?? "—"}</TableCell>
+                          <TableCell className="text-muted-foreground">{rec.notes ?? "—"}</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>

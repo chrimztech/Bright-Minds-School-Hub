@@ -166,12 +166,14 @@ export const api = {
   academicYears: {
     list: () => get<AcademicYear[]>("/academic-years"),
     create: (data: Partial<AcademicYear>) => post<AcademicYear>("/academic-years", data),
+    update: (id: string, data: Partial<AcademicYear>) => put<AcademicYear>(`/academic-years/${id}`, data),
     delete: (id: string) => del(`/academic-years/${id}`),
     terms: {
       list: (yearId: string) => get<Term[]>(`/academic-years/${yearId}/terms`),
       all: () => get<Term[]>("/academic-years/terms"),
       create: (yearId: string, data: Partial<Term>) =>
         post<Term>(`/academic-years/${yearId}/terms`, data),
+      update: (id: string, data: Partial<Term>) => put<Term>(`/academic-years/terms/${id}`, data),
       delete: (id: string) => del(`/academic-years/terms/${id}`),
     },
   },
@@ -342,6 +344,7 @@ export const api = {
   discipline: {
     list: (pupilId?: string) => get<DisciplineRecord[]>("/discipline", { pupilId }),
     create: (data: Partial<DisciplineRecord>) => post<DisciplineRecord>("/discipline", data),
+    update: (id: string, data: Partial<DisciplineRecord>) => put<DisciplineRecord>(`/discipline/${id}`, data),
     delete: (id: string) => del(`/discipline/${id}`),
   },
 
@@ -380,11 +383,13 @@ export const api = {
     vehicles: {
       list: () => get<Vehicle[]>("/transport/vehicles"),
       create: (data: Partial<Vehicle>) => post<Vehicle>("/transport/vehicles", data),
+      update: (id: string, data: Partial<Vehicle>) => put<Vehicle>(`/transport/vehicles/${id}`, data),
       delete: (id: string) => del(`/transport/vehicles/${id}`),
     },
     routes: {
       list: () => get<TransportRoute[]>("/transport/routes"),
       create: (data: Partial<TransportRoute>) => post<TransportRoute>("/transport/routes", data),
+      update: (id: string, data: Partial<TransportRoute>) => put<TransportRoute>(`/transport/routes/${id}`, data),
       delete: (id: string) => del(`/transport/routes/${id}`),
     },
     points: {
@@ -596,6 +601,7 @@ export const api = {
   documents: {
     list: () => get<SchoolDocument[]>("/documents"),
     create: (data: Partial<SchoolDocument>) => post<SchoolDocument>("/documents", data),
+    update: (id: string, data: Partial<SchoolDocument>) => put<SchoolDocument>(`/documents/${id}`, data),
     delete: (id: string) => del(`/documents/${id}`),
   },
 

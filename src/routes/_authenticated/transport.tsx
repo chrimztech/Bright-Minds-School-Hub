@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, Bus, Route as RouteIcon, Trash2, MapPin } from "lucide-react";
+import { Plus, Bus, Route as RouteIcon, Trash2, MapPin, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { money } from "@/lib/format";
 import { EmptyState } from "@/components/EmptyState";
@@ -49,11 +49,17 @@ function Vehicles() {
   const { permissions } = useAuth();
   const canManage = hasPermission(permissions, "transport:manage");
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<any | null>(null);
   const { data = [] } = useQuery({ queryKey: ["vehicles"], queryFn: () => api.transport.vehicles.list() });
   const { pageItems: pagedVehicles, page, setPage, totalPages, pageSize, total } = usePagination(data, 25);
   const create = useMutation({
     mutationFn: (f: any) => api.transport.vehicles.create(f),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["vehicles"] }); toast.success("Vehicle added"); setOpen(false); },
+    onError: (e: any) => toast.error(e.message),
+  });
+  const update = useMutation({
+    mutationFn: ({ id, data }: any) => api.transport.vehicles.update(id, data),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["vehicles"] }); toast.success("Vehicle updated"); setEditing(null); },
     onError: (e: any) => toast.error(e.message),
   });
   const remove = useMutation({
@@ -81,18 +87,34 @@ function Vehicles() {
               <TableCell>{v.capacity ?? "—"}</TableCell>
               <TableCell>{v.driverName ?? "—"}</TableCell>
               <TableCell>{v.driverPhone ?? "—"}</TableCell>
-              <TableCell className="text-right">{canManage && <Button variant="ghost" size="icon" onClick={() => { if (confirm(`Delete ${v.regNo}?`)) remove.mutate(v.id); }}><Trash2 className="h-4 w-4 text-destructive" /></Button>}</TableCell>
+              <TableCell className="text-right whitespace-nowrap">
+                {canManage && <Button variant="ghost" size="icon" onClick={() => setEditing(v)}><Pencil className="h-4 w-4" /></Button>}
+                {canManage && <Button variant="ghost" size="icon" onClick={() => { if (confirm(`Delete ${v.regNo}?`)) remove.mutate(v.id); }}><Trash2 className="h-4 w-4 text-destructive" /></Button>}
+              </TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table></div>
       <PaginationBar page={page} totalPages={totalPages} total={total} pageSize={pageSize} onPageChange={setPage} />
+      {editing && (
+        <Dialog open onOpenChange={(o) => !o && setEditing(null)}>
+          <DialogContent><DialogHeader><DialogTitle>Edit vehicle</DialogTitle></DialogHeader>
+            <VehicleFields initial={editing} onSubmit={(f: any) => update.mutate({ id: editing.id, data: f })} />
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }
 
-function VehicleFields({ onSubmit }: any) {
-  const [f, setF] = useState({ regNo: "", model: "", capacity: 0, driverName: "", driverPhone: "" });
+function VehicleFields({ onSubmit, initial }: any) {
+  const [f, setF] = useState({
+    regNo: initial?.regNo ?? "",
+    model: initial?.model ?? "",
+    capacity: initial?.capacity ?? 0,
+    driverName: initial?.driverName ?? "",
+    driverPhone: initial?.driverPhone ?? "",
+  });
   return (<>
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-3">
@@ -115,6 +137,7 @@ function Routes() {
   const canManage = hasPermission(permissions, "transport:manage");
   const [open, setOpen] = useState(false);
   const [pointsFor, setPointsFor] = useState<any | null>(null);
+  const [editing, setEditing] = useState<any | null>(null);
   const { data = [] } = useQuery({ queryKey: ["routes"], queryFn: () => api.transport.routes.list() });
   const { pageItems: pagedRoutes, page, setPage, totalPages, pageSize, total } = usePagination(data, 25);
   // Only feeds the New-route dialog's vehicle picker, gated by transport:manage.
@@ -122,6 +145,11 @@ function Routes() {
   const create = useMutation({
     mutationFn: (f: any) => api.transport.routes.create(f),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["routes"] }); toast.success("Route added"); setOpen(false); },
+    onError: (e: any) => toast.error(e.message),
+  });
+  const update = useMutation({
+    mutationFn: ({ id, data }: any) => api.transport.routes.update(id, data),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["routes"] }); toast.success("Route updated"); setEditing(null); },
     onError: (e: any) => toast.error(e.message),
   });
   const remove = useMutation({
@@ -150,6 +178,7 @@ function Routes() {
               <TableCell className="text-right">{money(r.fee ?? 0)}</TableCell>
               <TableCell className="text-right whitespace-nowrap">
                 {canManage && <Button variant="ghost" size="sm" onClick={() => setPointsFor(r)} title="Manage priced pickup points"><MapPin className="h-4 w-4 mr-1" /> Pickup points</Button>}
+                {canManage && <Button variant="ghost" size="icon" onClick={() => setEditing(r)}><Pencil className="h-4 w-4" /></Button>}
                 {canManage && <Button variant="ghost" size="icon" onClick={() => { if (confirm(`Delete ${r.name}?`)) remove.mutate(r.id); }}><Trash2 className="h-4 w-4 text-destructive" /></Button>}
               </TableCell>
             </TableRow>
@@ -162,12 +191,24 @@ function Routes() {
           <RoutePointsDialog route={pointsFor} />
         </Dialog>
       )}
+      {editing && (
+        <Dialog open onOpenChange={(o) => !o && setEditing(null)}>
+          <DialogContent><DialogHeader><DialogTitle>Edit route</DialogTitle></DialogHeader>
+            <RouteFields vehicles={vehicles} initial={editing} onSubmit={(f: any) => update.mutate({ id: editing.id, data: f })} />
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }
 
-function RouteFields({ vehicles, onSubmit }: any) {
-  const [f, setF] = useState({ name: "", pickupPoints: "", vehicleId: "", fee: 0 });
+function RouteFields({ vehicles, onSubmit, initial }: any) {
+  const [f, setF] = useState({
+    name: initial?.name ?? "",
+    pickupPoints: initial?.pickupPoints ?? "",
+    vehicleId: initial?.vehicle?.id ?? "",
+    fee: initial?.fee ?? 0,
+  });
   return (<>
     <div className="space-y-3">
       <div><Label>Name</Label><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
