@@ -106,7 +106,7 @@ function ParentPortal() {
   // so a parent sees what's actually owed against their own kid rather than a school-wide
   // total — most relevant right after a promotion, when last year's unpaid balance otherwise
   // only shows up buried in the invoice list below.
-  const { currentYear } = useAcademicYear();
+  const { currentYear, selectedYear, selectedYearId } = useAcademicYear();
   const balanceQueries = useQueries({
     queries: pupils.map((p) => ({
       queryKey: ["child-balance-brought-forward", p.id, currentYear?.id],
@@ -118,11 +118,15 @@ function ParentPortal() {
     .map((p, i) => ({ pupil: p, balance: balanceQueries[i]?.data ?? 0 }))
     .filter((b) => b.balance > 0);
 
-  const to = new Date().toISOString().slice(0, 10);
-  const from = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
+  // Scoped to the selected year's own date range (not a rolling "last 90 days") so switching
+  // the year actually changes what attendance a parent sees, same as every other page.
+  const to = selectedYear ? selectedYear.endDate : new Date().toISOString().slice(0, 10);
+  const from = selectedYear
+    ? selectedYear.startDate
+    : new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
 
   const { data: attendance = [] } = useQuery({
-    queryKey: ["my-attendance"],
+    queryKey: ["my-attendance", selectedYearId],
     enabled: !!guardian,
     queryFn: () => api.guardians.myAttendance(from, to),
   });
@@ -200,7 +204,7 @@ function ParentPortal() {
           />
           <StatCard
             icon={ClipboardCheck}
-            label="Attendance (90d)"
+            label={selectedYear ? `Attendance (${selectedYear.name})` : "Attendance (90d)"}
             value={attendancePct != null ? `${attendancePct}%` : "—"}
           />
           <StatCard icon={Megaphone} label="Notices" value={announcements.length} />
@@ -335,7 +339,9 @@ function ParentPortal() {
             )}
             <Card className="mt-3">
               <CardHeader>
-                <CardTitle className="text-base">Attendance — last 90 days</CardTitle>
+                <CardTitle className="text-base">
+                  Attendance — {selectedYear ? selectedYear.name : "last 90 days"}
+                </CardTitle>
               </CardHeader>
               <CardContent>
                 <Table>
@@ -350,7 +356,9 @@ function ParentPortal() {
                     {attendance.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={3}>
-                          <EmptyState message="No attendance records in the last 90 days." />
+                          <EmptyState
+                            message={`No attendance records for ${selectedYear ? selectedYear.name : "the last 90 days"}.`}
+                          />
                         </TableCell>
                       </TableRow>
                     ) : (
