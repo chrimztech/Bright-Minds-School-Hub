@@ -132,8 +132,8 @@ function ParentPortal() {
   });
 
   const { data: announcements = [] } = useQuery({
-    queryKey: ["my-ann"],
-    queryFn: () => api.announcements.list(),
+    queryKey: ["my-ann", selectedYearId],
+    queryFn: () => api.announcements.list(selectedYearId || undefined),
   });
 
   // Homework is scoped server-side by class, and a parent has no assigned classes of their
