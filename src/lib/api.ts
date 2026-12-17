@@ -584,7 +584,7 @@ export const api = {
   },
 
   inquiries: {
-    list: () => get<Inquiry[]>("/inquiries"),
+    list: (academicYearId?: string) => get<Inquiry[]>("/inquiries", { academicYearId }),
     markRead: (id: string) => patch<Inquiry>(`/inquiries/${id}/read`),
     delete: (id: string) => del(`/inquiries/${id}`),
   },

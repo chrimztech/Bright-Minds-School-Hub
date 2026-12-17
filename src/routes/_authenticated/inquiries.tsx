@@ -9,6 +9,7 @@ import { Mail, MailOpen, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/EmptyState";
 import { useAuth, hasPermission } from "@/lib/auth";
+import { useAcademicYear } from "@/lib/academicYear";
 import { usePagination } from "@/hooks/use-pagination";
 import { PaginationBar } from "@/components/PaginationBar";
 
@@ -21,7 +22,11 @@ function InquiriesPage() {
   const qc = useQueryClient();
   const { permissions } = useAuth();
   const canManage = hasPermission(permissions, "inquiries:manage");
-  const { data = [] } = useQuery({ queryKey: ["inquiries"], queryFn: () => api.inquiries.list() });
+  const { selectedYearId: yearFilter } = useAcademicYear();
+  const { data = [] } = useQuery({
+    queryKey: ["inquiries", yearFilter],
+    queryFn: () => api.inquiries.list(yearFilter || undefined),
+  });
   const { pageItems: pagedInquiries, page, setPage, totalPages, pageSize, total } = usePagination(data, 25);
 
   const markRead = useMutation({
