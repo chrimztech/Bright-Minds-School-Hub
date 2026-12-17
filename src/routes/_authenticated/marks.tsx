@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
 import { useAuth, ADMIN_ROLES, hasAny } from "@/lib/auth";
+import { useAcademicYear } from "@/lib/academicYear";
 import { gradeFor } from "@/lib/grading";
 
 export const Route = createFileRoute("/_authenticated/marks")({
@@ -23,6 +24,7 @@ function Marks() {
   const isAdmin = hasAny(roles, ADMIN_ROLES);
   const isTeacher = roles.includes("TEACHER") && !isAdmin;
   const qc = useQueryClient();
+  const { years, selectedYearId: yearFilter, isHistoricalYear: viewingHistory } = useAcademicYear();
   const [termId, setTermId] = useState("");
   const [examId, setExamId] = useState("");
   const [subjectId, setSubjectId] = useState("");
@@ -30,7 +32,16 @@ function Marks() {
   const [scores, setScores] = useState<Record<string, string>>({});
   const [comments, setComments] = useState<Record<string, string>>({});
 
-  const { data: terms = [] } = useQuery({ queryKey: ["terms-all"], queryFn: () => api.academicYears.terms.all() });
+  const { data: allTerms = [] } = useQuery({ queryKey: ["terms-all"], queryFn: () => api.academicYears.terms.all() });
+  // Scoped to the globally-selected academic year, matching report-cards.tsx — switching
+  // years here must not leave a stale term/exam selection from a different year on screen.
+  const terms = useMemo(
+    () => (yearFilter ? allTerms.filter((t) => t.academicYear?.id === yearFilter) : allTerms),
+    [allTerms, yearFilter],
+  );
+  useEffect(() => {
+    if (termId && !terms.some((t) => t.id === termId)) setTermId("");
+  }, [terms, termId]);
   const { data: exams = [] } = useQuery({
     queryKey: ["exams-pick", termId],
     queryFn: () => api.exams.list(termId || undefined),
@@ -54,9 +65,9 @@ function Marks() {
   useEffect(() => { if (!examId && exams.length >= 1) setExamId(exams[0].id); }, [exams, examId]);
 
   const { data: pupils = [] } = useQuery({
-    queryKey: ["pupils-marks", classId],
+    queryKey: ["pupils-marks", classId, yearFilter],
     enabled: !!classId,
-    queryFn: () => api.pupils.byClass(classId),
+    queryFn: () => api.pupils.byClass(classId, yearFilter || undefined),
   });
   const { data: existing = [] } = useQuery({
     queryKey: ["marks", examId, subjectId],
@@ -120,7 +131,7 @@ function Marks() {
           <div><label className="text-sm">Subject</label>
             <Select value={subjectId} onValueChange={setSubjectId}><SelectTrigger className="w-44"><SelectValue placeholder="Subject" /></SelectTrigger><SelectContent>{allSubjects.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select>
           </div>
-          <Button onClick={() => save.mutate()} disabled={!examId || !subjectId || !classId || save.isPending}>{save.isPending ? "Saving…" : "Save marks"}</Button>
+          <Button onClick={() => save.mutate()} disabled={!examId || !subjectId || !classId || save.isPending || viewingHistory}>{save.isPending ? "Saving…" : "Save marks"}</Button>
           {examId && subjectId && classId && (
             <div className="flex gap-2 ml-auto">
               <Badge variant="secondary">{entered}/{pupils.length} entered</Badge>
@@ -128,6 +139,11 @@ function Marks() {
             </div>
           )}
         </div>
+        {viewingHistory && (
+          <p className="text-sm text-muted-foreground">
+            Viewing the {years.find((y) => y.id === yearFilter)?.name ?? "selected"} roster — read-only. Switch to the current year to enter marks.
+          </p>
+        )}
         {examId && subjectId && classId && (
           <div className="rounded-lg border bg-card">
             <Table>
@@ -141,9 +157,9 @@ function Marks() {
                     <TableRow key={p.id}>
                       <TableCell className="font-mono text-xs">{p.admissionNo}</TableCell>
                       <TableCell className="font-medium">{p.fullName}</TableCell>
-                      <TableCell><Input className="w-24" type="number" value={s} onChange={(e) => setScores({ ...scores, [p.id]: e.target.value })} /></TableCell>
+                      <TableCell><Input className="w-24" type="number" disabled={viewingHistory} value={s} onChange={(e) => setScores({ ...scores, [p.id]: e.target.value })} /></TableCell>
                       <TableCell>{g ? `${g.grade} (${g.label})` : "—"}</TableCell>
-                      <TableCell><Textarea rows={1} className="min-h-9" value={getComment(p.id)} onChange={(e) => setComments({ ...comments, [p.id]: e.target.value })} /></TableCell>
+                      <TableCell><Textarea rows={1} className="min-h-9" disabled={viewingHistory} value={getComment(p.id)} onChange={(e) => setComments({ ...comments, [p.id]: e.target.value })} /></TableCell>
                     </TableRow>
                   );
                 })}
