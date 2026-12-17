@@ -15,6 +15,7 @@ import { Plus, Trash2, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/EmptyState";
 import { useAuth, hasPermission } from "@/lib/auth";
+import { useAcademicYear } from "@/lib/academicYear";
 import { usePagination } from "@/hooks/use-pagination";
 import { PaginationBar } from "@/components/PaginationBar";
 
@@ -29,13 +30,17 @@ function DisciplinePage() {
   const qc = useQueryClient();
   const { permissions } = useAuth();
   const canManage = hasPermission(permissions, "discipline:manage");
+  const { selectedYearId: yearFilter } = useAcademicYear();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<any | null>(null);
   // Only needed for the New-record dialog's pupil picker, which never renders without
   // discipline:manage — fetching it unconditionally 403'd (and console-errored) for every
   // view-only user on every page load, even though the dialog was already correctly hidden.
   const { data: pupils = [] } = useQuery({ queryKey: ["pupils-min"], enabled: canManage, queryFn: () => api.pupils.all() });
-  const { data = [] } = useQuery({ queryKey: ["discipline"], queryFn: () => api.discipline.list() });
+  const { data = [] } = useQuery({
+    queryKey: ["discipline", yearFilter],
+    queryFn: () => api.discipline.list(undefined, yearFilter || undefined),
+  });
   const { pageItems: pagedDiscipline, page, setPage, totalPages, pageSize, total } = usePagination(data, 25);
   const create = useMutation({
     mutationFn: (f: any) => api.discipline.create(f),

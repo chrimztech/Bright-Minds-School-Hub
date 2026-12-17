@@ -288,7 +288,7 @@ export const api = {
   },
 
   guardians: {
-    list: () => get<Guardian[]>("/guardians"),
+    list: (academicYearId?: string) => get<Guardian[]>("/guardians", { academicYearId }),
     byPupil: (pupilId: string) => get<Guardian[]>(`/guardians/pupil/${pupilId}`),
     get: (id: string) => get<Guardian>(`/guardians/${id}`),
     pupilsFor: (id: string) => get<Pupil[]>(`/guardians/${id}/pupils`),
@@ -335,14 +335,14 @@ export const api = {
   },
 
   health: {
-    list: (pupilId?: string) => get<HealthRecord[]>("/health", { pupilId }),
+    list: (pupilId?: string, academicYearId?: string) => get<HealthRecord[]>("/health", { pupilId, academicYearId }),
     create: (data: Partial<HealthRecord>) => post<HealthRecord>("/health", data),
     update: (id: string, data: Partial<HealthRecord>) => put<HealthRecord>(`/health/${id}`, data),
     delete: (id: string) => del(`/health/${id}`),
   },
 
   discipline: {
-    list: (pupilId?: string) => get<DisciplineRecord[]>("/discipline", { pupilId }),
+    list: (pupilId?: string, academicYearId?: string) => get<DisciplineRecord[]>("/discipline", { pupilId, academicYearId }),
     create: (data: Partial<DisciplineRecord>) => post<DisciplineRecord>("/discipline", data),
     update: (id: string, data: Partial<DisciplineRecord>) => put<DisciplineRecord>(`/discipline/${id}`, data),
     delete: (id: string) => del(`/discipline/${id}`),
@@ -606,7 +606,7 @@ export const api = {
   },
 
   reports: {
-    get: () => get<ReportData>("/reports/summary"),
+    get: (academicYearId?: string) => get<ReportData>("/reports/summary", { academicYearId }),
   },
 
   reportCardRemarks: {

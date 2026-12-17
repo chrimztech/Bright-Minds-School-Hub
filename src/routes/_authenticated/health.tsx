@@ -14,6 +14,7 @@ import { Plus, Trash2, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/EmptyState";
 import { useAuth, hasPermission } from "@/lib/auth";
+import { useAcademicYear } from "@/lib/academicYear";
 import { usePagination } from "@/hooks/use-pagination";
 import { PaginationBar } from "@/components/PaginationBar";
 
@@ -26,11 +27,15 @@ function HealthPage() {
   const qc = useQueryClient();
   const { permissions } = useAuth();
   const canManage = hasPermission(permissions, "health:manage");
+  const { selectedYearId: yearFilter } = useAcademicYear();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<any | null>(null);
   // Only feeds the Log-visit dialog, which never renders without health:manage.
   const { data: pupils = [] } = useQuery({ queryKey: ["pupils-min"], enabled: canManage, queryFn: () => api.pupils.all() });
-  const { data = [] } = useQuery({ queryKey: ["health"], queryFn: () => api.health.list() });
+  const { data = [] } = useQuery({
+    queryKey: ["health", yearFilter],
+    queryFn: () => api.health.list(undefined, yearFilter || undefined),
+  });
   const { pageItems: pagedHealth, page, setPage, totalPages, pageSize, total } = usePagination(data, 25);
   const create = useMutation({
     mutationFn: (f: any) => api.health.create(f),

@@ -34,6 +34,7 @@ import { Plus, Link2, KeyRound, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useQueries } from "@tanstack/react-query";
 import { useAuth, hasPermission } from "@/lib/auth";
+import { useAcademicYear } from "@/lib/academicYear";
 import { usePagination } from "@/hooks/use-pagination";
 import { PaginationBar } from "@/components/PaginationBar";
 
@@ -46,14 +47,15 @@ function Guardians() {
   const qc = useQueryClient();
   const { permissions } = useAuth();
   const canManage = hasPermission(permissions, "guardians:manage");
+  const { years, selectedYearId: yearFilter } = useAcademicYear();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Guardian | null>(null);
   const [linkFor, setLinkFor] = useState<string | null>(null);
   const [accountFor, setAccountFor] = useState<Guardian | null>(null);
 
   const { data: guardians = [] } = useQuery({
-    queryKey: ["guardians"],
-    queryFn: () => api.guardians.list(),
+    queryKey: ["guardians", yearFilter],
+    queryFn: () => api.guardians.list(yearFilter || undefined),
   });
 
   const [search, setSearch] = useState("");
@@ -126,6 +128,11 @@ function Guardians() {
     <>
       <PageHeader
         title="Parents & guardians"
+        description={
+          yearFilter
+            ? `Showing parents of pupils enrolled in ${years.find((y) => y.id === yearFilter)?.name ?? "the selected year"}`
+            : undefined
+        }
         actions={
           canManage ? (
             <Dialog open={open} onOpenChange={setOpen}>

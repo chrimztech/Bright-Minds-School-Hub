@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { useAcademicYear } from "@/lib/academicYear";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -13,9 +14,10 @@ export const Route = createFileRoute("/_authenticated/reports")({
 });
 
 function ReportsPage() {
+  const { selectedYearId: yearFilter } = useAcademicYear();
   const { data } = useQuery({
-    queryKey: ["reports"],
-    queryFn: () => api.reports.get(),
+    queryKey: ["reports", yearFilter],
+    queryFn: () => api.reports.get(yearFilter || undefined),
   });
   const outstanding = (data?.feesBilled ?? 0) - (data?.feesCollected ?? 0);
   const cards = [
