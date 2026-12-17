@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { api, type Invoice, type ParentReportCard, type Payment } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { useAcademicYear } from "@/lib/academicYear";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -100,6 +101,22 @@ function ParentPortal() {
     enabled: !!guardian,
     queryFn: () => api.guardians.myPaymentClaims(),
   });
+
+  // Same "still outstanding from before this year" figure shown to staff, computed per child
+  // so a parent sees what's actually owed against their own kid rather than a school-wide
+  // total — most relevant right after a promotion, when last year's unpaid balance otherwise
+  // only shows up buried in the invoice list below.
+  const { currentYear } = useAcademicYear();
+  const balanceQueries = useQueries({
+    queries: pupils.map((p) => ({
+      queryKey: ["child-balance-brought-forward", p.id, currentYear?.id],
+      enabled: !!currentYear,
+      queryFn: () => api.guardians.childBalanceBroughtForward(p.id, currentYear!.id),
+    })),
+  });
+  const childBalances = pupils
+    .map((p, i) => ({ pupil: p, balance: balanceQueries[i]?.data ?? 0 }))
+    .filter((b) => b.balance > 0);
 
   const to = new Date().toISOString().slice(0, 10);
   const from = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
@@ -427,6 +444,20 @@ function ParentPortal() {
 
           {/* ── Fees ── */}
           <TabsContent value="fees">
+            {childBalances.length > 0 && (
+              <Card className="mt-3 border-amber-200 bg-amber-50/60 dark:border-amber-900 dark:bg-amber-950/20">
+                <CardContent className="py-4 space-y-1.5">
+                  <p className="text-sm font-semibold">Balance brought forward from previous years</p>
+                  {childBalances.map(({ pupil, balance }) => (
+                    <p key={pupil.id} className="text-sm text-muted-foreground">
+                      {pupil.fullName}: <span className="font-semibold text-foreground">{money(balance)}</span> still
+                      owed from before {currentYear?.name} — see the invoice below to pay it.
+                    </p>
+                  ))}
+                </CardContent>
+              </Card>
+            )}
+
             <Card className="mt-3">
               <CardHeader>
                 <CardTitle className="text-base">Invoices & payments</CardTitle>

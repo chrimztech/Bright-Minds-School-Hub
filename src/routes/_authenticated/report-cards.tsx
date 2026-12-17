@@ -135,6 +135,9 @@ type SubjectPivotRow = {
   endOfTerm: AssessmentCell | null;
   average: number | null;
   comment?: string;
+  // 1-indexed rank among the pupil's own class in just this subject — independent of the
+  // overall term position below, which averages across all subjects.
+  subjectPosition?: number;
 };
 
 // One pupil's marks (already scoped to one term) → one pivot row per subject.
@@ -203,6 +206,32 @@ function buildTermRanked(allMarksInTerm: Mark[]) {
     })
     .sort((a, b) => b.average - a.average)
     .map((r, i) => ({ ...r, position: i + 1 }));
+}
+
+// For every subject taught in the term, ranks all of a class's pupils by their average in just
+// that subject — separate from the overall term rank, which averages across every subject.
+// Returns a `${pupilId}:${subjectId}` -> 1-indexed position lookup.
+function buildSubjectPositions(classMarksInTerm: Mark[]): Map<string, number> {
+  const byPupil = new Map<string, Mark[]>();
+  for (const m of classMarksInTerm) {
+    if (!byPupil.has(m.pupil.id)) byPupil.set(m.pupil.id, []);
+    byPupil.get(m.pupil.id)!.push(m);
+  }
+  const bySubject = new Map<string, { pupilId: string; average: number }[]>();
+  for (const [pupilId, marks] of byPupil) {
+    for (const row of pivotRowsFor(marks)) {
+      if (row.average == null) continue;
+      if (!bySubject.has(row.subjectId)) bySubject.set(row.subjectId, []);
+      bySubject.get(row.subjectId)!.push({ pupilId, average: row.average });
+    }
+  }
+  const positions = new Map<string, number>();
+  for (const [subjectId, entries] of bySubject) {
+    entries
+      .sort((a, b) => b.average - a.average)
+      .forEach((e, i) => positions.set(`${e.pupilId}:${subjectId}`, i + 1));
+  }
+  return positions;
 }
 
 function gradeDist(averages: number[]) {
@@ -386,6 +415,15 @@ function ReportCardTab({
   }, [allMarksInTerm, pupil]);
   const ranking = useMemo(() => buildTermRanked(classMarks), [classMarks]);
   const myRank = ranking.find((r) => r.pupil.id === pupilId);
+  const subjectPositions = useMemo(() => buildSubjectPositions(classMarks), [classMarks]);
+  const myRowsRanked = useMemo(
+    () =>
+      myRows.map((r) => ({
+        ...r,
+        subjectPosition: subjectPositions.get(`${pupilId}:${r.subjectId}`),
+      })),
+    [myRows, subjectPositions, pupilId],
+  );
 
   const { data: attendance = [] } = useQuery({
     queryKey: ["att-rc", pupilId, selectedTerm?.id],
@@ -399,10 +437,11 @@ function ReportCardTab({
         "Subject",
         ...TERM_ASSESSMENT_TYPES.map((t) => `${ASSESSMENT_COLUMN_LABEL[t]} (%)`),
         "Average (%)",
+        "Position",
         "Comment",
       ],
     ];
-    myRows.forEach((r) => {
+    myRowsRanked.forEach((r) => {
       rows.push([
         r.subjectName,
         ...TERM_ASSESSMENT_TYPES.map((t) => {
@@ -410,6 +449,7 @@ function ReportCardTab({
           return cell ? cell.pct.toFixed(1) + "%" : "—";
         }),
         r.average != null ? r.average.toFixed(1) + "%" : "—",
+        r.subjectPosition != null ? String(r.subjectPosition) : "—",
         r.comment ?? "",
       ]);
     });
@@ -422,6 +462,7 @@ function ReportCardTab({
     [allMarksInTerm, batchClassId],
   );
   const batchRanked = useMemo(() => buildTermRanked(batchMarks), [batchMarks]);
+  const batchSubjectPositions = useMemo(() => buildSubjectPositions(batchMarks), [batchMarks]);
 
   const { data: batchAttendance = [] } = useQuery({
     queryKey: ["att-rc-batch", batchClassId, selectedTerm?.id],
@@ -608,6 +649,7 @@ function ReportCardTab({
                     </TableHead>
                   ))}
                   <TableHead className="text-right">Average (%)</TableHead>
+                  <TableHead className="text-right">Position</TableHead>
                   <TableHead>Comment</TableHead>
                 </TableRow>
               </TableHeader>
@@ -615,7 +657,7 @@ function ReportCardTab({
                 {marksLoading ? (
                   <TableRow>
                     <TableCell
-                      colSpan={TERM_ASSESSMENT_TYPES.length + 3}
+                      colSpan={TERM_ASSESSMENT_TYPES.length + 4}
                       className="text-center text-muted-foreground py-6"
                     >
                       Loading marks…
@@ -624,24 +666,24 @@ function ReportCardTab({
                 ) : examsInTerm.length === 0 ? (
                   <TableRow>
                     <TableCell
-                      colSpan={TERM_ASSESSMENT_TYPES.length + 3}
+                      colSpan={TERM_ASSESSMENT_TYPES.length + 4}
                       className="text-center text-muted-foreground py-6"
                     >
                       No Test 1 / Test 2 / Mid Term / End of Term exams have been created for this
                       term yet.
                     </TableCell>
                   </TableRow>
-                ) : myRows.length === 0 ? (
+                ) : myRowsRanked.length === 0 ? (
                   <TableRow>
                     <TableCell
-                      colSpan={TERM_ASSESSMENT_TYPES.length + 3}
+                      colSpan={TERM_ASSESSMENT_TYPES.length + 4}
                       className="text-center text-muted-foreground py-6"
                     >
                       No marks recorded for this pupil this term.
                     </TableCell>
                   </TableRow>
                 ) : (
-                  myRows.map((r) => (
+                  myRowsRanked.map((r) => (
                     <TableRow key={r.subjectId}>
                       <TableCell className="font-medium">{r.subjectName}</TableCell>
                       {TERM_ASSESSMENT_TYPES.map((t) => {
@@ -660,6 +702,9 @@ function ReportCardTab({
                         ) : (
                           "—"
                         )}
+                      </TableCell>
+                      <TableCell className="text-right text-muted-foreground">
+                        {r.subjectPosition ?? "—"}
                       </TableCell>
                       <TableCell className="text-muted-foreground text-sm">
                         {r.comment ?? (r.average != null ? gradeFor(r.average).label : "—")}
@@ -768,7 +813,7 @@ function ReportCardTab({
             school={school}
             pupil={pupil}
             term={selectedTerm}
-            subjectRows={myRows}
+            subjectRows={myRowsRanked}
             termAverage={myAverage}
             attendance={attendance}
             position={myRank?.position ?? null}
@@ -791,7 +836,10 @@ function ReportCardTab({
                 school={school}
                 pupil={p}
                 term={selectedTerm}
-                subjectRows={rows}
+                subjectRows={rows.map((r) => ({
+                  ...r,
+                  subjectPosition: batchSubjectPositions.get(`${p.id}:${r.subjectId}`),
+                }))}
                 termAverage={average}
                 attendance={batchAttendanceByPupil.get(p.id) ?? []}
                 position={position}
@@ -897,6 +945,7 @@ function ReportCardPrint({
               </th>
             ))}
             <th className="text-center py-1.5 px-2">Average (%)</th>
+            <th className="text-center py-1.5 px-2">Position</th>
             <th className="text-left py-1.5 px-2">Comment</th>
           </tr>
         </thead>
@@ -904,7 +953,7 @@ function ReportCardPrint({
           {rows.length === 0 ? (
             <tr>
               <td
-                colSpan={TERM_ASSESSMENT_TYPES.length + 3}
+                colSpan={TERM_ASSESSMENT_TYPES.length + 4}
                 className="text-center py-3 text-gray-400"
               >
                 No marks recorded.
@@ -932,6 +981,9 @@ function ReportCardPrint({
                     style={{ color: mg ? (GC[mg.grade] ?? "#000") : "#000" }}
                   >
                     {r.average != null ? `${r.average.toFixed(1)}%` : "—"}
+                  </td>
+                  <td className="py-1 px-2 border-b border-gray-200 text-center text-gray-600">
+                    {r.subjectPosition ?? "—"}
                   </td>
                   <td className="py-1 px-2 border-b border-gray-200 text-gray-600">
                     {r.comment ?? mg?.label ?? "—"}

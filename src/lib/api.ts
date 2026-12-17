@@ -294,6 +294,10 @@ export const api = {
     dashboard: () => get<ParentDashboard | null>("/guardians/me/dashboard"),
     myPupils: () => get<Pupil[]>("/guardians/me/pupils"),
     myInvoices: () => get<Invoice[]>("/guardians/me/invoices"),
+    // Same display-only "still outstanding from before this year" figure shown to staff, scoped
+    // to one child so a parent sees what's actually owed against their own kid.
+    childBalanceBroughtForward: (pupilId: string, academicYearId: string) =>
+      get<number>(`/guardians/me/pupils/${pupilId}/balance-brought-forward`, { academicYearId }),
     myPaymentClaims: () => get<Payment[]>("/guardians/me/payments"),
     submitPayment: (data: {
       invoiceId: string;

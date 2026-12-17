@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { api } from "@/lib/api";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -26,7 +26,11 @@ function CalendarPage() {
   const canManage = hasAny(roles, ADMIN_ROLES);
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
-  const { data = [] } = useQuery({ queryKey: ["events"], queryFn: () => api.events.list() });
+  const { data: rawEvents = [] } = useQuery({ queryKey: ["events"], queryFn: () => api.events.list() });
+  const data = useMemo(
+    () => [...rawEvents].sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime()),
+    [rawEvents],
+  );
   const create = useMutation({
     mutationFn: (f: any) => api.events.create(f),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["events"] }); toast.success("Event added"); setOpen(false); },
