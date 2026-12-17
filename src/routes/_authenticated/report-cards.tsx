@@ -38,6 +38,7 @@ import {
 } from "recharts";
 import { gradeFor, DEFAULT_BANDS } from "@/lib/grading";
 import { useAuth, ADMIN_ROLES, hasAny } from "@/lib/auth";
+import { useAcademicYear } from "@/lib/academicYear";
 import { PrintOverlay, DocHeader, useSchool } from "@/components/PrintableDoc";
 
 export const Route = createFileRoute("/_authenticated/report-cards")({
@@ -319,6 +320,7 @@ function ReportCardTab({
   isAdmin: boolean;
 }) {
   const qc = useQueryClient();
+  const { selectedYearId: yearFilter } = useAcademicYear();
   const [termId, setTermId] = useState("");
   const [pupilId, setPupilId] = useState("");
   const [classTeacherRemark, setClassTeacherRemark] = useState("");
@@ -346,10 +348,20 @@ function ReportCardTab({
     },
     onError: (e: any) => toast.error(e.message),
   });
-  const { data: terms = [] } = useQuery({
+  const { data: allTerms = [] } = useQuery({
     queryKey: ["terms-all"],
     queryFn: () => api.academicYears.terms.all(),
   });
+  // Scoped to the globally-selected academic year so switching years here behaves the same
+  // way it does everywhere else — stale selections from a different year are reset below
+  // rather than silently left showing a report from the year you just switched away from.
+  const terms = useMemo(
+    () => (yearFilter ? allTerms.filter((t) => t.academicYear?.id === yearFilter) : allTerms),
+    [allTerms, yearFilter],
+  );
+  useEffect(() => {
+    if (termId && !terms.some((t) => t.id === termId)) setTermId("");
+  }, [terms, termId]);
   const { data: examsForTerm = [] } = useQuery({
     queryKey: ["exams-rc", termId],
     enabled: !!termId,
@@ -393,9 +405,9 @@ function ReportCardTab({
   });
   const classes = isTeacher ? myClassesRc : allClassesRc;
   const { data: allPupils = [] } = useQuery({
-    queryKey: ["pupils-rc"],
+    queryKey: ["pupils-rc", yearFilter],
     enabled: !isParentOnly,
-    queryFn: () => api.pupils.all(),
+    queryFn: () => api.pupils.all(yearFilter || undefined),
   });
   const { data: myChildren = [] } = useQuery({
     queryKey: ["my-children-rc"],
@@ -403,6 +415,9 @@ function ReportCardTab({
     queryFn: () => api.guardians.myPupils(),
   });
   const pupils = isParentOnly ? myChildren : allPupils;
+  useEffect(() => {
+    if (pupilId && !pupils.some((p) => p.id === pupilId)) setPupilId("");
+  }, [pupils, pupilId]);
 
   const selectedTerm = terms.find((t) => t.id === termId);
   const pupil = pupils.find((p) => p.id === pupilId);
@@ -1115,6 +1130,7 @@ function ReportCardPrint({
 
 // ─── Tab 2: Class Analysis ────────────────────────────────────────────────────
 function ClassAnalysisTab({ isTeacher }: { isTeacher: boolean }) {
+  const { selectedYearId: yearFilter } = useAcademicYear();
   const [classId, setClassId] = useState("");
   const [termId, setTermId] = useState("");
   const [examId, setExamId] = useState("");
@@ -1139,10 +1155,17 @@ function ClassAnalysisTab({ isTeacher }: { isTeacher: boolean }) {
   useEffect(() => {
     if (isTeacher && !classId && myClasses.length > 0) setClassId(myClasses[0].id);
   }, [isTeacher, myClasses, classId]);
-  const { data: terms = [] } = useQuery({
+  const { data: allTerms = [] } = useQuery({
     queryKey: ["terms-all"],
     queryFn: () => api.academicYears.terms.all(),
   });
+  const terms = useMemo(
+    () => (yearFilter ? allTerms.filter((t) => t.academicYear?.id === yearFilter) : allTerms),
+    [allTerms, yearFilter],
+  );
+  useEffect(() => {
+    if (termId && !terms.some((t) => t.id === termId)) { setTermId(""); setExamId(""); }
+  }, [terms, termId]);
   const { data: exams = [] } = useQuery({
     queryKey: ["exams-ca", termId],
     queryFn: () => api.exams.list(termId || undefined),
@@ -1688,15 +1711,23 @@ function ClassAnalysisPrint({
 
 // ─── Tab 3: School Analysis ───────────────────────────────────────────────────
 function SchoolAnalysisTab() {
+  const { selectedYearId: yearFilter } = useAcademicYear();
   const [termId, setTermId] = useState("");
   const [examId, setExamId] = useState("");
   const [printOpen, setPrintOpen] = useState(false);
 
   const { data: school } = useSchool();
-  const { data: terms = [] } = useQuery({
+  const { data: allTerms = [] } = useQuery({
     queryKey: ["terms-all"],
     queryFn: () => api.academicYears.terms.all(),
   });
+  const terms = useMemo(
+    () => (yearFilter ? allTerms.filter((t) => t.academicYear?.id === yearFilter) : allTerms),
+    [allTerms, yearFilter],
+  );
+  useEffect(() => {
+    if (termId && !terms.some((t) => t.id === termId)) { setTermId(""); setExamId(""); }
+  }, [terms, termId]);
   const { data: exams = [] } = useQuery({
     queryKey: ["exams-sa", termId],
     queryFn: () => api.exams.list(termId || undefined),

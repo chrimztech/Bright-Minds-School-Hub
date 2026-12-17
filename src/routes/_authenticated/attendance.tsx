@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { useAuth, hasAny, ADMIN_ROLES } from "@/lib/auth";
+import { useAcademicYear } from "@/lib/academicYear";
 import { PrintOverlay, DocHeader, useSchool } from "@/components/PrintableDoc";
 import { ClipboardList, Printer } from "lucide-react";
 
@@ -74,6 +75,7 @@ function Attendance() {
 
 function DailyAttendanceTab() {
   const { classes, isTeacher } = useClassOptions();
+  const { years, selectedYearId: yearFilter, isHistoricalYear: viewingHistory } = useAcademicYear();
   const qc = useQueryClient();
   const [date, setDate] = useState(todayLocalISO());
   const [classId, setClassId] = useState<string>("");
@@ -85,9 +87,9 @@ function DailyAttendanceTab() {
   }, [isTeacher, classes, classId]);
 
   const { data: pupils = [] } = useQuery({
-    queryKey: ["pupils-att", classId],
+    queryKey: ["pupils-att", classId, yearFilter],
     enabled: !!classId,
-    queryFn: () => api.pupils.byClass(classId),
+    queryFn: () => api.pupils.byClass(classId, yearFilter || undefined),
   });
 
   const { data: existing = [] } = useQuery({
@@ -145,24 +147,30 @@ function DailyAttendanceTab() {
         <Button
           variant="outline"
           onClick={() => { const next: Record<string, string> = {}; pupils.forEach((p) => (next[p.id] = "PRESENT")); setLocal(next); }}
-          disabled={!classId || pupils.length === 0}
+          disabled={!classId || pupils.length === 0 || viewingHistory}
         >
           Mark all present
         </Button>
         <Button
           variant="outline"
           onClick={() => { const next: Record<string, string> = {}; pupils.forEach((p) => (next[p.id] = "ABSENT")); setLocal(next); }}
-          disabled={!classId || pupils.length === 0}
+          disabled={!classId || pupils.length === 0 || viewingHistory}
         >
           Mark all absent
         </Button>
         <Button
           onClick={() => save.mutate()}
-          disabled={!classId || pupils.length === 0 || save.isPending}
+          disabled={!classId || pupils.length === 0 || save.isPending || viewingHistory}
         >
           {save.isPending ? "Saving…" : "Submit attendance"}
         </Button>
       </div>
+
+      {viewingHistory && (
+        <p className="text-sm text-muted-foreground">
+          Viewing the {years.find((y) => y.id === yearFilter)?.name ?? "selected"} roster — read-only. Switch to the current year to mark attendance.
+        </p>
+      )}
 
       {classId && pupils.length > 0 && (
         <div className="flex flex-wrap gap-2">
@@ -266,6 +274,7 @@ function daysInRange(from: string, to: string) {
 
 function AttendanceRegisterTab() {
   const { classes, isTeacher } = useClassOptions();
+  const { selectedYearId: yearFilter } = useAcademicYear();
   const { data: school } = useSchool();
   const [classId, setClassId] = useState<string>("");
   const [month, setMonth] = useState(currentMonthLocalISO());
@@ -279,9 +288,9 @@ function AttendanceRegisterTab() {
   const days = useMemo(() => daysInRange(from, to), [from, to]);
 
   const { data: pupils = [] } = useQuery({
-    queryKey: ["pupils-att", classId],
+    queryKey: ["pupils-att", classId, yearFilter],
     enabled: !!classId,
-    queryFn: () => api.pupils.byClass(classId),
+    queryFn: () => api.pupils.byClass(classId, yearFilter || undefined),
   });
 
   const { data: records = [] } = useQuery({
