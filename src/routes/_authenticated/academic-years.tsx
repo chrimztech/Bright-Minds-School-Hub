@@ -63,7 +63,7 @@ function AcademicYearsPage() {
   const [editingTerm, setEditingTerm] = useState<any | null>(null);
 
   const { data: years = [], isLoading: yearsLoading } = useQuery({
-    queryKey: ["academic-years"],
+    queryKey: ["years-global"],
     queryFn: () => api.academicYears.list(),
   });
   const { data: terms = [], isLoading: termsLoading } = useQuery({
@@ -73,17 +73,17 @@ function AcademicYearsPage() {
 
   const createYear = useMutation({
     mutationFn: (f: any) => api.academicYears.create({ name: f.name, startDate: f.startDate, endDate: f.endDate, ...({ isCurrent: f.isCurrent } as any) }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["academic-years"] }); toast.success("Academic year added"); setYearOpen(false); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["years-global"] }); toast.success("Academic year added"); setYearOpen(false); },
     onError: (e: any) => toast.error(e.message),
   });
   const deleteYear = useMutation({
     mutationFn: (id: string) => api.academicYears.delete(id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["academic-years"] }); qc.invalidateQueries({ queryKey: ["academic-years-terms"] }); toast.success("Academic year deleted"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["years-global"] }); qc.invalidateQueries({ queryKey: ["academic-years-terms"] }); toast.success("Academic year deleted"); },
     onError: (e: any) => toast.error(e.message),
   });
   const updateYear = useMutation({
     mutationFn: ({ id, data }: any) => api.academicYears.update(id, { name: data.name, startDate: data.startDate, endDate: data.endDate, ...({ isCurrent: data.isCurrent } as any) }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["academic-years"] }); toast.success("Academic year updated"); setEditingYear(null); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["years-global"] }); toast.success("Academic year updated"); setEditingYear(null); },
     onError: (e: any) => toast.error(e.message),
   });
 

@@ -39,7 +39,7 @@ function PromotionsPage() {
   const [lastResult, setLastResult] = useState<PromotionResult | null>(null);
 
   const { data: classes = [] } = useQuery({ queryKey: ["classes-promotions"], queryFn: () => api.classes.list() });
-  const { data: years = [] } = useQuery({ queryKey: ["years-promotions"], queryFn: () => api.academicYears.list() });
+  const { data: years = [] } = useQuery({ queryKey: ["years-global"], queryFn: () => api.academicYears.list() });
   const { data: pupils = [], isLoading } = useQuery({
     queryKey: ["promotion-pupils", sourceClassId],
     enabled: !!sourceClassId,
