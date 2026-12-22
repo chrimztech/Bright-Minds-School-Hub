@@ -74,8 +74,9 @@ function Pupils() {
     return !s || p.fullName.toLowerCase().includes(s) || p.admissionNo.toLowerCase().includes(s);
   });
   const pupils = searchedPupils.filter((p) =>
-    (classFilter === "ALL" || p.schoolClass?.id === classFilter) &&
+    (classFilter === "ALL" || (classFilter === "UNASSIGNED" ? !p.schoolClass : p.schoolClass?.id === classFilter)) &&
     (genderFilter === "ALL" || p.gender === genderFilter));
+  const unassignedCount = searchedPupils.filter((p) => !p.schoolClass).length;
   const { pageItems: pagedPupils, page, setPage, totalPages, pageSize, total } =
     usePagination(pupils, 25, `${q}-${classFilter}-${genderFilter}-${yearFilter}`);
 
@@ -184,9 +185,20 @@ function Pupils() {
             <SelectTrigger className="w-[160px]"><SelectValue placeholder="All classes" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="ALL">All classes</SelectItem>
+              {!isTeacher && <SelectItem value="UNASSIGNED">Unassigned (no class)</SelectItem>}
               {(isTeacher ? myClasses : classes).map((c) => <SelectItem key={c.id} value={c.id}>{c.name}{c.stream ? ` ${c.stream}` : ""}</SelectItem>)}
             </SelectContent>
           </Select>
+          {!isTeacher && !isLoading && unassignedCount > 0 && classFilter !== "UNASSIGNED" && (
+            <button
+              type="button"
+              onClick={() => setClassFilter("UNASSIGNED")}
+              className="inline-flex items-center gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1 text-[12px] font-medium text-amber-800 hover:bg-amber-100 transition-colors dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300"
+              title="Pupils with no class assigned — not visible to class teachers until allocated"
+            >
+              {unassignedCount} unassigned — click to view
+            </button>
+          )}
           <Select value={genderFilter} onValueChange={setGenderFilter}>
             <SelectTrigger className="w-[140px]"><SelectValue placeholder="All genders" /></SelectTrigger>
             <SelectContent>
@@ -285,7 +297,9 @@ function Pupils() {
                             {classLabel}
                           </span>
                         ) : (
-                          <span className="text-muted-foreground">—</span>
+                          <span className="inline-flex items-center rounded-md bg-amber-50 px-2 py-0.5 text-[11.5px] font-medium text-amber-700 border border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-900">
+                            Unassigned
+                          </span>
                         )}
                       </TableCell>
                       <TableCell className="text-[13px] py-2.5">{p.gender ?? "—"}</TableCell>

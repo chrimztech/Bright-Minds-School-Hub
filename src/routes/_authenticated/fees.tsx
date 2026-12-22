@@ -103,6 +103,7 @@ function InvoicesTab() {
   const [gradeFilter, setGradeFilter] = useState("");
   const [classFilter, setClassFilter] = useState("");
   const [pupilFilter, setPupilFilter] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
   const { selectedYearId: yearFilter } = useAcademicYear();
   const { data: terms = [] } = useQuery({
     queryKey: ["terms-all"],
@@ -115,7 +116,7 @@ function InvoicesTab() {
   const grades = Array.from(new Map(classes.map((c) => [c.name, c])).values());
   const classesInGrade = gradeFilter ? classes.filter((c) => c.name === gradeFilter) : classes;
   const { data = [] } = useQuery({
-    queryKey: ["invoices", termFilter, gradeFilter, classFilter, pupilFilter, yearFilter],
+    queryKey: ["invoices", termFilter, gradeFilter, classFilter, pupilFilter, yearFilter, categoryFilter],
     queryFn: () =>
       api.fees.invoices.list({
         termId: termFilter || undefined,
@@ -123,6 +124,7 @@ function InvoicesTab() {
         classId: classFilter || undefined,
         pupilId: pupilFilter || undefined,
         academicYearId: yearFilter || undefined,
+        category: categoryFilter || undefined,
       }),
   });
   const { data: pupils = [] } = useQuery({
@@ -148,7 +150,7 @@ function InvoicesTab() {
   } = usePagination(
     data,
     25,
-    `${termFilter}-${gradeFilter}-${classFilter}-${pupilFilter}-${yearFilter}`,
+    `${termFilter}-${gradeFilter}-${classFilter}-${pupilFilter}-${yearFilter}-${categoryFilter}`,
   );
   const create = useMutation({
     mutationFn: (f: any) =>
@@ -194,11 +196,12 @@ function InvoicesTab() {
   function exportCsv() {
     downloadCsv(
       `invoices-${new Date().toISOString().slice(0, 10)}.csv`,
-      ["Invoice", "Pupil", "Description", "Total", "Paid", "Balance", "Status"],
+      ["Invoice", "Pupil", "Description", "Category", "Total", "Paid", "Balance", "Status"],
       data.map((i) => [
         i.invoiceNo,
         i.pupil?.fullName ?? "",
         i.description ?? "",
+        categoryLabel(i.feeItem?.category ?? "SCHOOL_FEE"),
         Number(i.total),
         Number(i.paid),
         Number(i.total) - Number(i.paid),
@@ -284,7 +287,23 @@ function InvoicesTab() {
             </SelectContent>
           </Select>
         </div>
-        {(termFilter || gradeFilter || classFilter || pupilFilter) && (
+        <div>
+          <Label className="text-sm">Category</Label>
+          <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+            <SelectTrigger className="w-48">
+              <SelectValue placeholder="All categories" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="">All categories</SelectItem>
+              {FEE_CATEGORIES.map((c) => (
+                <SelectItem key={c.value} value={c.value}>
+                  {c.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {(termFilter || gradeFilter || classFilter || pupilFilter || categoryFilter) && (
           <Button
             variant="ghost"
             size="sm"
@@ -293,6 +312,7 @@ function InvoicesTab() {
               setGradeFilter("");
               setClassFilter("");
               setPupilFilter("");
+              setCategoryFilter("");
             }}
           >
             Clear filters
@@ -387,6 +407,7 @@ function InvoicesTab() {
               <TableHead>Invoice</TableHead>
               <TableHead>Pupil</TableHead>
               <TableHead>Description</TableHead>
+              <TableHead>Category</TableHead>
               <TableHead>Total</TableHead>
               <TableHead>Paid</TableHead>
               <TableHead>Balance</TableHead>
@@ -397,7 +418,7 @@ function InvoicesTab() {
           <TableBody>
             {data.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} className="text-center text-muted-foreground py-8">
+                <TableCell colSpan={9} className="text-center text-muted-foreground py-8">
                   No invoices.
                 </TableCell>
               </TableRow>
@@ -407,6 +428,9 @@ function InvoicesTab() {
                   <TableCell className="font-mono text-xs">{i.invoiceNo}</TableCell>
                   <TableCell>{i.pupil?.fullName}</TableCell>
                   <TableCell>{i.description ?? "—"}</TableCell>
+                  <TableCell>
+                    <Badge variant="outline">{categoryLabel(i.feeItem?.category ?? "SCHOOL_FEE")}</Badge>
+                  </TableCell>
                   <TableCell>{money(i.total)}</TableCell>
                   <TableCell>{money(i.paid)}</TableCell>
                   <TableCell>{money(Number(i.total) - Number(i.paid))}</TableCell>
@@ -1219,6 +1243,7 @@ const FEE_CATEGORIES = [
   { value: "UNIFORM", label: "Uniform" },
   { value: "ADMIN_FEE", label: "Administrative Fee" },
   { value: "REGISTRATION", label: "Registration" },
+  { value: "LATE_FEE", label: "Late Fee" },
   { value: "EXAM", label: "Examination" },
   { value: "ACTIVITY", label: "Activity / Trips" },
   { value: "OTHER", label: "Other" },

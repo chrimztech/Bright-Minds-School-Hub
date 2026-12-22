@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { api } from "@/lib/api";
+import { api, parsePayLineItems, type PayLineItem } from "@/lib/api";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Printer, Pencil, Trash2, RotateCcw } from "lucide-react";
+import { Plus, Printer, Pencil, Trash2, RotateCcw, X } from "lucide-react";
 import { toast } from "sonner";
 import { money } from "@/lib/format";
 import { EmptyState } from "@/components/EmptyState";
@@ -175,56 +175,117 @@ function PayrollPage() {
 
 function PayslipPrint({ slip, onClose }: { slip: any; onClose: () => void }) {
   const { data: school } = useSchool();
+  const allowanceItems = parsePayLineItems(slip.allowanceItems);
+  const deductionItems = parsePayLineItems(slip.deductionItems);
+  const hasAllowanceItems = allowanceItems.length > 0;
+  const hasDeductionItems = deductionItems.length > 0;
   const gross = Number(slip.basic) + Number(slip.allowances);
+  const totalDeductions = Number(slip.tax) + Number(slip.deductions);
+  const staff = slip.staff ?? {};
   return (
     <PrintOverlay onClose={onClose}>
       <div className="p-10 font-sans">
         <DocHeader school={{ ...school, logoUrl: school?.logoUrl ?? "/logo.png" }} title="Payslip" />
-        <div className="grid grid-cols-2 gap-8 text-sm mb-8">
-          <div>
+        <div className="grid grid-cols-2 gap-8 text-sm mb-6 rounded-lg bg-gray-50 border border-gray-200 p-5">
+          <div className="space-y-0.5">
             <p className="uppercase text-[10px] tracking-widest text-gray-500 mb-1">Employee</p>
-            <p className="font-semibold text-lg">{slip.staff?.fullName}</p>
+            <p className="font-semibold text-lg leading-tight">{staff.fullName}</p>
+            {staff.staffNo && <p className="text-xs text-gray-600">Staff No: {staff.staffNo}</p>}
+            {staff.roleCategory && <p className="text-xs text-gray-600">{staff.roleCategory}</p>}
+            {(staff.bankName || staff.bankAccount) && (
+              <p className="text-xs text-gray-600">{[staff.bankName, staff.bankAccount].filter(Boolean).join(" · ")}</p>
+            )}
           </div>
-          <div className="text-right">
-            <p><span className="text-gray-500">Period:</span> {slip.period?.periodLabel}</p>
-            <p><span className="text-gray-500">From:</span> {slip.period?.periodStart}</p>
-            <p><span className="text-gray-500">To:</span> {slip.period?.periodEnd}</p>
+          <div className="text-right space-y-0.5 text-xs text-gray-600">
+            <p className="text-sm font-semibold text-gray-800">{slip.period?.periodLabel}</p>
+            <p><span className="text-gray-500">Pay period:</span> {slip.period?.periodStart} to {slip.period?.periodEnd}</p>
+            <p><span className="text-gray-500">Payslip no:</span> {slip.id?.slice(0, 8).toUpperCase()}</p>
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-6 mb-8">
+        <div className="grid grid-cols-2 gap-6 mb-6">
           <div>
-            <p className="uppercase text-[10px] tracking-widest text-gray-500 mb-2">Earnings</p>
+            <p className="uppercase text-[10px] tracking-widest text-gray-500 mb-2 border-b-2 border-gray-800 pb-1">Earnings</p>
             <table className="w-full text-sm">
               <tbody>
                 <tr className="border-b border-gray-200"><td className="py-2">Basic salary</td><td className="py-2 text-right">{money(slip.basic)}</td></tr>
-                <tr className="border-b border-gray-200"><td className="py-2">Allowances</td><td className="py-2 text-right">{money(slip.allowances)}</td></tr>
-                <tr className="font-semibold"><td className="py-2">Gross</td><td className="py-2 text-right">{money(gross)}</td></tr>
+                {hasAllowanceItems ? (
+                  allowanceItems.map((it, i) => (
+                    <tr key={i} className="border-b border-gray-200"><td className="py-2">{it.label || "Allowance"}</td><td className="py-2 text-right">{money(it.amount)}</td></tr>
+                  ))
+                ) : Number(slip.allowances) > 0 ? (
+                  <tr className="border-b border-gray-200"><td className="py-2">Allowances</td><td className="py-2 text-right">{money(slip.allowances)}</td></tr>
+                ) : null}
+                <tr className="font-semibold"><td className="py-2">Gross pay</td><td className="py-2 text-right">{money(gross)}</td></tr>
               </tbody>
             </table>
           </div>
           <div>
-            <p className="uppercase text-[10px] tracking-widest text-gray-500 mb-2">Deductions</p>
+            <p className="uppercase text-[10px] tracking-widest text-gray-500 mb-2 border-b-2 border-gray-800 pb-1">Deductions</p>
             <table className="w-full text-sm">
               <tbody>
                 <tr className="border-b border-gray-200"><td className="py-2">Tax (PAYE)</td><td className="py-2 text-right">{money(slip.tax)}</td></tr>
-                <tr className="border-b border-gray-200"><td className="py-2">Other</td><td className="py-2 text-right">{money(slip.deductions)}</td></tr>
-                <tr className="font-semibold"><td className="py-2">Total</td><td className="py-2 text-right">{money(Number(slip.tax) + Number(slip.deductions))}</td></tr>
+                {hasDeductionItems ? (
+                  deductionItems.map((it, i) => (
+                    <tr key={i} className="border-b border-gray-200"><td className="py-2">{it.label || "Deduction"}</td><td className="py-2 text-right">{money(it.amount)}</td></tr>
+                  ))
+                ) : Number(slip.deductions) > 0 ? (
+                  <tr className="border-b border-gray-200"><td className="py-2">Other</td><td className="py-2 text-right">{money(slip.deductions)}</td></tr>
+                ) : null}
+                <tr className="font-semibold"><td className="py-2">Total deductions</td><td className="py-2 text-right">{money(totalDeductions)}</td></tr>
               </tbody>
             </table>
           </div>
         </div>
-        <div className="border-t-2 border-black pt-4 flex justify-between items-end">
+        <div className="rounded-lg bg-gray-900 text-white px-6 py-4 flex justify-between items-end">
           <div>
-            <p className="uppercase text-[10px] tracking-widest text-gray-500">Net pay</p>
+            <p className="uppercase text-[10px] tracking-widest text-gray-300">Net pay</p>
             <p className="font-display text-4xl">{money(slip.netPay)}</p>
           </div>
-          <div className="text-xs text-gray-500 text-right">
+          <div className="text-xs text-gray-300 text-right">
             <p>Computer-generated payslip.</p>
             <p>Generated {new Date().toLocaleString()}</p>
           </div>
         </div>
       </div>
     </PrintOverlay>
+  );
+}
+
+function LineItemsEditor({ items, onChange, addLabel }: { items: PayLineItem[]; onChange: (items: PayLineItem[]) => void; addLabel: string }) {
+  function update(i: number, patch: Partial<PayLineItem>) {
+    onChange(items.map((it, idx) => (idx === i ? { ...it, ...patch } : it)));
+  }
+  function remove(i: number) {
+    onChange(items.filter((_, idx) => idx !== i));
+  }
+  const total = items.reduce((s, i) => s + Number(i.amount || 0), 0);
+  return (
+    <div className="space-y-2">
+      {items.map((it, i) => (
+        <div key={i} className="flex gap-2 items-center">
+          <Input
+            placeholder="Label (e.g. Transport)"
+            value={it.label}
+            onChange={(e) => update(i, { label: e.target.value })}
+            className="flex-1"
+          />
+          <Input
+            type="number"
+            placeholder="Amount"
+            value={it.amount}
+            onChange={(e) => update(i, { amount: Number(e.target.value) })}
+            className="w-28"
+          />
+          <Button type="button" size="icon" variant="ghost" onClick={() => remove(i)}><X className="h-4 w-4" /></Button>
+        </div>
+      ))}
+      <div className="flex items-center justify-between">
+        <Button type="button" size="sm" variant="outline" onClick={() => onChange([...items, { label: "", amount: 0 }])}>
+          <Plus className="h-3.5 w-3.5 mr-1" /> {addLabel}
+        </Button>
+        <span className="text-sm text-muted-foreground">Total: {money(total)}</span>
+      </div>
+    </div>
   );
 }
 
@@ -245,10 +306,32 @@ function PeriodForm({ onSubmit }: any) {
 }
 
 function SlipForm({ staff, onSubmit }: any) {
-  const [f, setF] = useState({ staffId: "", basic: 0, allowances: 0, deductions: 0, tax: 0 });
+  const [f, setF] = useState({
+    staffId: "",
+    basic: 0,
+    allowanceItems: [{ label: "Allowance", amount: 0 }] as PayLineItem[],
+    deductionItems: [] as PayLineItem[],
+    tax: 0,
+  });
+  const totalAllowances = f.allowanceItems.reduce((s, i) => s + Number(i.amount || 0), 0);
+  const totalDeductions = f.deductionItems.reduce((s, i) => s + Number(i.amount || 0), 0);
+  const net = Number(f.basic) + totalAllowances - totalDeductions - Number(f.tax);
+  function submit() {
+    const allowanceItems = f.allowanceItems.filter((i) => i.label.trim() || Number(i.amount));
+    const deductionItems = f.deductionItems.filter((i) => i.label.trim() || Number(i.amount));
+    onSubmit({
+      staffId: f.staffId,
+      basic: f.basic,
+      allowances: allowanceItems.reduce((s, i) => s + Number(i.amount || 0), 0),
+      allowanceItems,
+      deductions: deductionItems.reduce((s, i) => s + Number(i.amount || 0), 0),
+      deductionItems,
+      tax: f.tax,
+    });
+  }
   return (
-    <DialogContent><DialogHeader><DialogTitle>Add payslip</DialogTitle></DialogHeader>
-      <div className="space-y-3">
+    <DialogContent className="max-w-lg"><DialogHeader><DialogTitle>Add payslip</DialogTitle></DialogHeader>
+      <div className="space-y-4 max-h-[65vh] overflow-y-auto pr-1">
         <div><Label>Staff</Label>
           <Select value={f.staffId} onValueChange={(v) => {
             const s = staff.find((x: any) => x.id === v);
@@ -259,32 +342,70 @@ function SlipForm({ staff, onSubmit }: any) {
           </Select>
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <div><Label>Basic</Label><Input type="number" value={f.basic} onChange={(e) => setF({ ...f, basic: Number(e.target.value) })} /></div>
-          <div><Label>Allowances</Label><Input type="number" value={f.allowances} onChange={(e) => setF({ ...f, allowances: Number(e.target.value) })} /></div>
-          <div><Label>Deductions</Label><Input type="number" value={f.deductions} onChange={(e) => setF({ ...f, deductions: Number(e.target.value) })} /></div>
-          <div><Label>Tax</Label><Input type="number" value={f.tax} onChange={(e) => setF({ ...f, tax: Number(e.target.value) })} /></div>
+          <div><Label>Basic salary</Label><Input type="number" value={f.basic} onChange={(e) => setF({ ...f, basic: Number(e.target.value) })} /></div>
+          <div><Label>Tax (PAYE)</Label><Input type="number" value={f.tax} onChange={(e) => setF({ ...f, tax: Number(e.target.value) })} /></div>
         </div>
-        <p className="text-sm text-muted-foreground">Net: {money(Number(f.basic) + Number(f.allowances) - Number(f.deductions) - Number(f.tax))}</p>
+        <div>
+          <Label className="mb-1.5 block">Allowances</Label>
+          <LineItemsEditor items={f.allowanceItems} onChange={(items) => setF({ ...f, allowanceItems: items })} addLabel="Add allowance" />
+        </div>
+        <div>
+          <Label className="mb-1.5 block">Other deductions</Label>
+          <LineItemsEditor items={f.deductionItems} onChange={(items) => setF({ ...f, deductionItems: items })} addLabel="Add deduction" />
+        </div>
+        <p className="text-sm font-medium border-t pt-3">Net pay: {money(net)}</p>
       </div>
-      <DialogFooter><Button onClick={() => onSubmit(f)} disabled={!f.staffId}>Save</Button></DialogFooter>
+      <DialogFooter><Button onClick={submit} disabled={!f.staffId}>Save</Button></DialogFooter>
     </DialogContent>
   );
 }
 
 function EditSlipForm({ slip, onSubmit }: any) {
-  const [f, setF] = useState({ basic: slip.basic, allowances: slip.allowances, deductions: slip.deductions, tax: slip.tax });
+  const savedAllowanceItems = parsePayLineItems(slip.allowanceItems);
+  const savedDeductionItems = parsePayLineItems(slip.deductionItems);
+  const [f, setF] = useState({
+    basic: slip.basic,
+    allowanceItems: savedAllowanceItems.length
+      ? savedAllowanceItems
+      : Number(slip.allowances) > 0 ? [{ label: "Allowance", amount: Number(slip.allowances) }] : [],
+    deductionItems: savedDeductionItems.length
+      ? savedDeductionItems
+      : Number(slip.deductions) > 0 ? [{ label: "Other", amount: Number(slip.deductions) }] : [],
+    tax: slip.tax,
+  });
+  const totalAllowances = f.allowanceItems.reduce((s, i) => s + Number(i.amount || 0), 0);
+  const totalDeductions = f.deductionItems.reduce((s, i) => s + Number(i.amount || 0), 0);
+  const net = Number(f.basic) + totalAllowances - totalDeductions - Number(f.tax);
+  function submit() {
+    const allowanceItems = f.allowanceItems.filter((i) => i.label.trim() || Number(i.amount));
+    const deductionItems = f.deductionItems.filter((i) => i.label.trim() || Number(i.amount));
+    onSubmit({
+      basic: f.basic,
+      allowances: allowanceItems.reduce((s, i) => s + Number(i.amount || 0), 0),
+      allowanceItems,
+      deductions: deductionItems.reduce((s, i) => s + Number(i.amount || 0), 0),
+      deductionItems,
+      tax: f.tax,
+    });
+  }
   return (
     <>
-      <div className="space-y-3">
+      <div className="space-y-4 max-h-[65vh] overflow-y-auto pr-1">
         <div className="grid grid-cols-2 gap-3">
-          <div><Label>Basic</Label><Input type="number" value={f.basic} onChange={(e) => setF({ ...f, basic: Number(e.target.value) })} /></div>
-          <div><Label>Allowances</Label><Input type="number" value={f.allowances} onChange={(e) => setF({ ...f, allowances: Number(e.target.value) })} /></div>
-          <div><Label>Deductions</Label><Input type="number" value={f.deductions} onChange={(e) => setF({ ...f, deductions: Number(e.target.value) })} /></div>
-          <div><Label>Tax</Label><Input type="number" value={f.tax} onChange={(e) => setF({ ...f, tax: Number(e.target.value) })} /></div>
+          <div><Label>Basic salary</Label><Input type="number" value={f.basic} onChange={(e) => setF({ ...f, basic: Number(e.target.value) })} /></div>
+          <div><Label>Tax (PAYE)</Label><Input type="number" value={f.tax} onChange={(e) => setF({ ...f, tax: Number(e.target.value) })} /></div>
         </div>
-        <p className="text-sm text-muted-foreground">Net: {money(Number(f.basic) + Number(f.allowances) - Number(f.deductions) - Number(f.tax))}</p>
+        <div>
+          <Label className="mb-1.5 block">Allowances</Label>
+          <LineItemsEditor items={f.allowanceItems} onChange={(items) => setF({ ...f, allowanceItems: items })} addLabel="Add allowance" />
+        </div>
+        <div>
+          <Label className="mb-1.5 block">Other deductions</Label>
+          <LineItemsEditor items={f.deductionItems} onChange={(items) => setF({ ...f, deductionItems: items })} addLabel="Add deduction" />
+        </div>
+        <p className="text-sm font-medium border-t pt-3">Net pay: {money(net)}</p>
       </div>
-      <DialogFooter><Button onClick={() => onSubmit(f)}>Save correction</Button></DialogFooter>
+      <DialogFooter><Button onClick={submit}>Save correction</Button></DialogFooter>
     </>
   );
 }

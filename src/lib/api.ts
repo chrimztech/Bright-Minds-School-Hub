@@ -218,6 +218,7 @@ export const api = {
         classId?: string;
         grade?: string;
         academicYearId?: string;
+        category?: string;
       }) => get<Invoice[]>("/fees/invoices", params),
       get: (id: string) => get<Invoice>(`/fees/invoices/${id}`),
       create: (data: Partial<Invoice>) => post<Invoice>("/fees/invoices", data),
@@ -483,8 +484,8 @@ export const api = {
     payslips: {
       list: (periodId?: string, staffId?: string) =>
         get<Payslip[]>("/payroll/payslips", { periodId, staffId }),
-      create: (data: Partial<Payslip>) => post<Payslip>("/payroll/payslips", data),
-      update: (id: string, data: Partial<Payslip>) => put<Payslip>(`/payroll/payslips/${id}`, data),
+      create: (data: PayslipRequest) => post<Payslip>("/payroll/payslips", data),
+      update: (id: string, data: Partial<PayslipRequest>) => put<Payslip>(`/payroll/payslips/${id}`, data),
       delete: (id: string) => del(`/payroll/payslips/${id}`),
     },
   },
@@ -1225,15 +1226,49 @@ export interface PayrollPeriod {
   periodEnd: string;
   status: string;
 }
+export interface PayLineItem {
+  label: string;
+  amount: number;
+}
 export interface Payslip {
   id: string;
   staff: Staff;
   period: PayrollPeriod;
   basic: number;
   allowances: number;
+  allowanceItems?: string | null;
   deductions: number;
+  deductionItems?: string | null;
   tax: number;
   netPay: number;
+  notes?: string;
+}
+
+// Unlike the Payslip read model, allowanceItems/deductionItems here are the actual array —
+// only the stored/returned form is a JSON string (see parsePayLineItems below).
+export interface PayslipRequest {
+  staffId: string;
+  periodId?: string;
+  basic: number;
+  allowances?: number;
+  allowanceItems?: PayLineItem[];
+  deductions?: number;
+  deductionItems?: PayLineItem[];
+  tax: number;
+  notes?: string;
+}
+
+// allowanceItems/deductionItems come back from the API as a JSON-encoded string (same
+// convention as school_settings.grading_scale) rather than a nested array — parse defensively
+// since older payslips recorded before itemization existed have it null/empty.
+export function parsePayLineItems(json?: string | null): PayLineItem[] {
+  if (!json) return [];
+  try {
+    const parsed = JSON.parse(json);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
 }
 export interface Supplier {
   id: string;
