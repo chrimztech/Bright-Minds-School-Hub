@@ -224,6 +224,9 @@ export const api = {
       create: (data: Partial<Invoice>) => post<Invoice>("/fees/invoices", data),
       bulkCreate: (data: Partial<Invoice>[]) => post<Invoice[]>("/fees/invoices/bulk", data),
       applyLateFees: () => post<Invoice[]>("/fees/invoices/apply-late-fees", {}),
+      setCategory: (id: string, category: string) => patch<Invoice>(`/fees/invoices/${id}/category`, { category }),
+      setCategoryBulk: (ids: string[], category: string) =>
+        patch<Invoice[]>("/fees/invoices/category", { ids, category }),
       delete: (id: string) => del(`/fees/invoices/${id}`),
       payOnline: (id: string, data: { amount: number; phone: string; operator: string }) =>
         post<GatewayTransaction>(`/fees/invoices/${id}/pay-online`, data),
@@ -888,6 +891,7 @@ export interface Invoice {
   term?: Term;
   feeItemId?: string;
   feeItem?: FeeItem;
+  category?: string;
   lateFeeApplied?: boolean;
 }
 export interface Payment {

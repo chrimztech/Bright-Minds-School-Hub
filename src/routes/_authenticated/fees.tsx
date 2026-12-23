@@ -31,6 +31,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Plus, Printer, Trash2, Receipt, Pencil, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { money } from "@/lib/format";
@@ -104,6 +105,8 @@ function InvoicesTab() {
   const [classFilter, setClassFilter] = useState("");
   const [pupilFilter, setPupilFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkCategory, setBulkCategory] = useState("");
   const { selectedYearId: yearFilter } = useAcademicYear();
   const { data: terms = [] } = useQuery({
     queryKey: ["terms-all"],
@@ -191,6 +194,21 @@ function InvoicesTab() {
     },
     onError: (e: any) => toast.error(e.message),
   });
+  const recategorize = useMutation({
+    mutationFn: ({ id, category }: { id: string; category: string }) => api.fees.invoices.setCategory(id, category),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["invoices"] }),
+    onError: (e: any) => toast.error(e.message),
+  });
+  const recategorizeBulk = useMutation({
+    mutationFn: ({ ids, category }: { ids: string[]; category: string }) => api.fees.invoices.setCategoryBulk(ids, category),
+    onSuccess: (_, { ids }) => {
+      qc.invalidateQueries({ queryKey: ["invoices"] });
+      toast.success(`Recategorized ${ids.length} invoice${ids.length !== 1 ? "s" : ""}`);
+      setSelected(new Set());
+      setBulkCategory("");
+    },
+    onError: (e: any) => toast.error(e.message),
+  });
   const [f, setF] = useState({ pupilId: "", description: "", total: 0, dueDate: "" });
 
   function exportCsv() {
@@ -201,7 +219,7 @@ function InvoicesTab() {
         i.invoiceNo,
         i.pupil?.fullName ?? "",
         i.description ?? "",
-        categoryLabel(i.feeItem?.category ?? "SCHOOL_FEE"),
+        categoryLabel(invoiceCategory(i)),
         Number(i.total),
         Number(i.paid),
         Number(i.total) - Number(i.paid),
@@ -322,6 +340,30 @@ function InvoicesTab() {
           {data.length} invoice{data.length !== 1 ? "s" : ""}
         </span>
       </div>
+      {canReverse && selected.size > 0 && (
+        <div className="no-print flex items-center gap-2 rounded-md border bg-muted/40 px-3 py-2">
+          <span className="text-sm font-medium">{selected.size} selected</span>
+          <span className="text-sm text-muted-foreground">
+            Useful for invoices created before the category filter existed — set them all at once.
+          </span>
+          <Select value={bulkCategory} onValueChange={setBulkCategory}>
+            <SelectTrigger className="w-48 ml-auto"><SelectValue placeholder="Set category to…" /></SelectTrigger>
+            <SelectContent>
+              {FEE_CATEGORIES.map((c) => (
+                <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button
+            size="sm"
+            disabled={!bulkCategory || recategorizeBulk.isPending}
+            onClick={() => recategorizeBulk.mutate({ ids: Array.from(selected), category: bulkCategory })}
+          >
+            Apply
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>Clear</Button>
+        </div>
+      )}
       <div className="no-print flex justify-end gap-2">
         <ExportActions onDownload={exportCsv} />
         <Button
@@ -404,6 +446,20 @@ function InvoicesTab() {
         <Table>
           <TableHeader>
             <TableRow>
+              {canReverse && (
+                <TableHead className="no-print w-10">
+                  <Checkbox
+                    checked={pagedInvoices.length > 0 && pagedInvoices.every((i) => selected.has(i.id))}
+                    onCheckedChange={(checked) =>
+                      setSelected((prev) => {
+                        const next = new Set(prev);
+                        pagedInvoices.forEach((i) => (checked === true ? next.add(i.id) : next.delete(i.id)));
+                        return next;
+                      })
+                    }
+                  />
+                </TableHead>
+              )}
               <TableHead>Invoice</TableHead>
               <TableHead>Pupil</TableHead>
               <TableHead>Description</TableHead>
@@ -418,18 +474,46 @@ function InvoicesTab() {
           <TableBody>
             {data.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={9} className="text-center text-muted-foreground py-8">
+                <TableCell colSpan={canReverse ? 10 : 9} className="text-center text-muted-foreground py-8">
                   No invoices.
                 </TableCell>
               </TableRow>
             ) : (
               pagedInvoices.map((i) => (
                 <TableRow key={i.id}>
+                  {canReverse && (
+                    <TableCell className="no-print">
+                      <Checkbox
+                        checked={selected.has(i.id)}
+                        onCheckedChange={(checked) =>
+                          setSelected((prev) => {
+                            const next = new Set(prev);
+                            if (checked === true) next.add(i.id); else next.delete(i.id);
+                            return next;
+                          })
+                        }
+                      />
+                    </TableCell>
+                  )}
                   <TableCell className="font-mono text-xs">{i.invoiceNo}</TableCell>
                   <TableCell>{i.pupil?.fullName}</TableCell>
                   <TableCell>{i.description ?? "—"}</TableCell>
                   <TableCell>
-                    <Badge variant="outline">{categoryLabel(i.feeItem?.category ?? "SCHOOL_FEE")}</Badge>
+                    {canReverse ? (
+                      <Select
+                        value={invoiceCategory(i)}
+                        onValueChange={(v) => recategorize.mutate({ id: i.id, category: v })}
+                      >
+                        <SelectTrigger className="h-7 w-40 text-xs"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {FEE_CATEGORIES.map((c) => (
+                            <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <Badge variant="outline">{categoryLabel(invoiceCategory(i))}</Badge>
+                    )}
                   </TableCell>
                   <TableCell>{money(i.total)}</TableCell>
                   <TableCell>{money(i.paid)}</TableCell>
@@ -1255,6 +1339,13 @@ const DUE_DATE_CATEGORIES = new Set(["ADMIN_FEE", "REGISTRATION"]);
 
 function categoryLabel(cat: string) {
   return FEE_CATEGORIES.find((c) => c.value === cat)?.label ?? cat;
+}
+
+// An invoice's own `category` (settable directly, including retroactively — see the
+// recategorize controls in InvoicesTab) wins; otherwise fall back to its fee item's, same as
+// the backend's effectiveCategory(). A combined/free-text invoice with neither reads as School Fee.
+function invoiceCategory(i: any): string {
+  return i.category ?? i.feeItem?.category ?? "SCHOOL_FEE";
 }
 
 function FeeItemsTab() {
