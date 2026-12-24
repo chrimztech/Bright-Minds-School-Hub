@@ -176,8 +176,10 @@ function Expenses() {
     queryFn: () => api.accounts.expenses.list(),
   });
 
-  const filtered = data
-    .filter((e) => filter === "ALL" || e.category === filter)
+  // Every filter except the category toggle itself — shared by the table (further narrowed to
+  // the selected category below) and the per-category breakdown chips (which show every
+  // category side by side, so they can't be narrowed to just one).
+  const yearAndOtherFiltered = data
     .filter((e) => !method || e.paymentMethod === method)
     .filter((e) => !fromDate || e.spentOn >= fromDate)
     .filter((e) => !toDate || e.spentOn <= toDate)
@@ -192,14 +194,17 @@ function Expenses() {
         (e.payee ?? "").toLowerCase().includes(s) ||
         (e.description ?? "").toLowerCase().includes(s)
       );
-    })
+    });
+
+  const filtered = yearAndOtherFiltered
+    .filter((e) => filter === "ALL" || e.category === filter)
     .sort((a, b) => b.spentOn.localeCompare(a.spentOn));
   const total = filtered.reduce((a, r) => a + Number(r.amount), 0);
 
   const breakdown = EXPENSE_FILTERS.filter((f) => f.value !== "ALL")
     .map((f) => ({
       ...f,
-      total: data
+      total: yearAndOtherFiltered
         .filter((e) => e.category === f.value)
         .reduce((a, r) => a + Number(r.amount), 0),
     }))
