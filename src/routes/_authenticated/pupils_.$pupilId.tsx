@@ -55,6 +55,10 @@ function PupilDetail() {
     queryKey: ["pupil-invoices", pupilId],
     queryFn: () => api.fees.invoices.list({ pupilId }),
   });
+  const pupilTotalOutstanding = invoices.reduce(
+    (sum, i) => sum + Math.max(0, Number(i.total) - Number(i.paid)),
+    0,
+  );
   const to = new Date().toISOString().slice(0, 10);
   const from = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
   const { data: attendance = [] } = useQuery({
@@ -220,7 +224,29 @@ function PupilDetail() {
 
           <TabsContent value="fees">
             <Card className="mt-3">
-              <CardContent className="pt-5">
+              <CardContent className="pt-5 space-y-3">
+                {pupilTotalOutstanding > 0 && (
+                  <div className="flex justify-end">
+                    <PayOnlineDialog
+                      summary={{
+                        label: "All outstanding invoices",
+                        balance: pupilTotalOutstanding,
+                      }}
+                      defaultPhone={guardians[0]?.phone}
+                      initiate={(data) => api.fees.invoices.payOnlineAggregate(pupilId, data)}
+                      checkStatus={(reference) => api.fees.gatewayTransactionStatus(reference)}
+                      onSuccess={() =>
+                        qc.invalidateQueries({ queryKey: ["pupil-invoices", pupilId] })
+                      }
+                      trigger={
+                        <Button size="sm">
+                          <Wallet className="h-3.5 w-3.5 mr-1" /> Pay all online (
+                          {money(pupilTotalOutstanding)})
+                        </Button>
+                      }
+                    />
+                  </div>
+                )}
                 {invoices.length === 0 ? (
                   <EmptyState message="No invoices yet." />
                 ) : (

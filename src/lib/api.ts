@@ -230,6 +230,10 @@ export const api = {
       delete: (id: string) => del(`/fees/invoices/${id}`),
       payOnline: (id: string, data: { amount: number; phone: string; operator: string }) =>
         post<GatewayTransaction>(`/fees/invoices/${id}/pay-online`, data),
+      payOnlineAggregate: (
+        pupilId: string,
+        data: { amount: number; phone: string; operator: string },
+      ) => post<GatewayTransaction>(`/fees/pupils/${pupilId}/pay-online/aggregate`, data),
       // Display-only summary: total still outstanding on invoices from before this year —
       // never a mutating ledger entry, just a live-computed line for the year view.
       balanceBroughtForward: (academicYearId: string) =>
