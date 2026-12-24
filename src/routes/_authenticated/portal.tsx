@@ -47,6 +47,7 @@ import {
   Download,
   Printer,
   BookMarked,
+  Smartphone,
 } from "lucide-react";
 import { AttachmentPreview } from "@/components/AttachmentPreview";
 import { PrintOverlay, DocHeader, useSchool } from "@/components/PrintableDoc";
@@ -95,6 +96,14 @@ function ParentPortal() {
     enabled: !!guardian,
     queryFn: () => api.guardians.myInvoices(),
   });
+
+  // Sum of every outstanding invoice across all of this guardian's children — the amount
+  // offered by the "Pay all online" button, which the backend allocates across invoices itself
+  // (non-school-fee items first, school fees last; see LencoService.planWaterfall).
+  const totalOutstanding = invoices.reduce(
+    (sum, i) => sum + Math.max(0, Number(i.total) - Number(i.paid)),
+    0,
+  );
 
   const { data: paymentClaims = [] } = useQuery({
     queryKey: ["my-payment-claims"],
@@ -467,8 +476,26 @@ function ParentPortal() {
             )}
 
             <Card className="mt-3">
-              <CardHeader>
+              <CardHeader className="flex flex-row items-center justify-between gap-3">
                 <CardTitle className="text-base">Invoices & payments</CardTitle>
+                {totalOutstanding > 0 && (
+                  <PayOnlineDialog
+                    summary={{ label: "All outstanding invoices", balance: totalOutstanding }}
+                    defaultPhone={guardian?.phone}
+                    initiate={(data) => api.guardians.payOnlineAggregate(data)}
+                    checkStatus={(reference) => api.guardians.lencoPaymentStatus(reference)}
+                    onSuccess={() => {
+                      qc.invalidateQueries({ queryKey: ["my-invoices"] });
+                      qc.invalidateQueries({ queryKey: ["my-payment-claims"] });
+                    }}
+                    trigger={
+                      <Button size="sm">
+                        <Smartphone className="h-3.5 w-3.5 mr-1" /> Pay all online (
+                        {money(totalOutstanding)})
+                      </Button>
+                    }
+                  />
+                )}
               </CardHeader>
               <CardContent>
                 <Table>

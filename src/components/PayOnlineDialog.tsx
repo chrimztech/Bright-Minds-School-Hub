@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type { GatewayTransaction, Invoice } from "@/lib/api";
@@ -41,12 +41,17 @@ const POLL_TIMEOUT_MS = 4 * 60_000;
 // pupil/fees views (staff-initiated on a parent's behalf) — only the API calls differ.
 export function PayOnlineDialog({
   invoice,
+  summary,
   defaultPhone,
   initiate: initiateFn,
   checkStatus,
   onSuccess,
+  trigger,
 }: {
-  invoice: Invoice;
+  // Either a single invoice (existing per-invoice "Pay online" flow) or a `summary` describing
+  // an aggregate balance across many invoices — the two are mutually exclusive.
+  invoice?: Invoice;
+  summary?: { label: string; balance: number };
   defaultPhone?: string;
   initiate: (data: {
     amount: number;
@@ -55,9 +60,11 @@ export function PayOnlineDialog({
   }) => Promise<GatewayTransaction>;
   checkStatus: (reference: string) => Promise<GatewayTransaction>;
   onSuccess?: () => void;
+  trigger?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const balance = Number(invoice.total) - Number(invoice.paid);
+  const balance = summary ? summary.balance : Number(invoice!.total) - Number(invoice!.paid);
+  const label = summary ? summary.label : `Invoice ${invoice!.invoiceNo}`;
   const [f, setF] = useState({ amount: balance, phone: defaultPhone ?? "", operator: "airtel" });
   const [reference, setReference] = useState<string | null>(null);
   const [startedAt, setStartedAt] = useState<number | null>(null);
@@ -110,9 +117,11 @@ export function PayOnlineDialog({
       }}
     >
       <DialogTrigger asChild>
-        <Button size="sm">
-          <Smartphone className="h-3.5 w-3.5 mr-1" /> Pay online
-        </Button>
+        {trigger ?? (
+          <Button size="sm">
+            <Smartphone className="h-3.5 w-3.5 mr-1" /> Pay online
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
@@ -123,8 +132,8 @@ export function PayOnlineDialog({
           <>
             <div className="space-y-3">
               <p className="text-sm text-muted-foreground">
-                Invoice <span className="font-mono text-foreground">{invoice.invoiceNo}</span> —
-                balance {money(balance)}. A payment prompt will be sent to the phone number below.
+                <span className="font-medium text-foreground">{label}</span> — balance{" "}
+                {money(balance)}. A payment prompt will be sent to the phone number below.
               </p>
               <div className="grid grid-cols-2 gap-3">
                 <div>

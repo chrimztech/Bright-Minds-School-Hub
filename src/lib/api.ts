@@ -314,6 +314,8 @@ export const api = {
     }) => post<Payment>("/guardians/me/payments", data),
     payOnline: (data: { invoiceId: string; amount: number; phone: string; operator: string }) =>
       post<GatewayTransaction>("/guardians/me/payments/lenco", data),
+    payOnlineAggregate: (data: { amount: number; phone: string; operator: string }) =>
+      post<GatewayTransaction>("/guardians/me/payments/lenco/aggregate", data),
     lencoPaymentStatus: (reference: string) =>
       get<GatewayTransaction>(`/guardians/me/payments/lenco/${reference}`),
     myAttendance: (from: string, to: string) =>
